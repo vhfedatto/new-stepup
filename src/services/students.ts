@@ -32,6 +32,34 @@ export async function listStudents(): Promise<Student[]> {
   return getMockStudents()
 }
 
+export async function getStudentById(id: string): Promise<Student> {
+  if (isApiConfigured()) return request<Student>(`/students/${id}`)
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  const student = getMockStudents().find((item) => item.id === id)
+  if (!student) throw new Error('Aluno não encontrado.')
+  return student
+}
+
+export async function createStudent(data: Omit<Student, 'id'>): Promise<Student> {
+  if (isApiConfigured()) return request<Student>('/students', { method: 'POST', body: JSON.stringify(data) })
+  await new Promise((resolve) => setTimeout(resolve, 350))
+  const student = { id: `student-${Date.now()}`, ...data }
+  localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify([...getMockStudents(), student]))
+  return student
+}
+
+export async function updateStudent(id: string, data: Omit<Student, 'id'>): Promise<Student> {
+  if (isApiConfigured()) return request<Student>(`/students/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+  await new Promise((resolve) => setTimeout(resolve, 350))
+  const students = getMockStudents()
+  const index = students.findIndex((student) => student.id === id)
+  if (index === -1) throw new Error('Aluno não encontrado.')
+  const student = { id, ...data }
+  students[index] = student
+  localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify(students))
+  return student
+}
+
 export async function deleteStudent(id: string): Promise<void> {
   if (isApiConfigured()) { await request(`/students/${id}`, { method: 'DELETE' }); return }
   await new Promise((resolve) => setTimeout(resolve, 350))
