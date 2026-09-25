@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: backend-stepup
+  profiles:
+    # Sem nada configurado, sobe em dev (H2 em memória + header X-Personal-Id).
+    default: dev
+  jpa:
+    open-in-view: false
+    hibernate:
+      # O schema é criado SÓ pelas migrations do Flyway; o Hibernate apenas confere.
+      ddl-auto: validate
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+stepup:
+  cors:
+    allowed-origins: http://localhost:5173
