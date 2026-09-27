@@ -1,22 +1,13 @@
+import { Plus } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import StudentList from '../components/StudentList'
+import PageHeader from '../components/PageHeader'
 import { deleteStudent, listStudents, Student } from '../services/students'
 
 export default function Students() {
-  const [students, setStudents] = useState<Student[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [feedback, setFeedback] = useState('')
-  const [deletingId, setDeletingId] = useState<string | null>(null)
-
-  useEffect(() => { let active = true; listStudents().then((items) => { if (active) setStudents(items) }).catch(() => { if (active) setError('Não foi possível carregar os alunos. Tente novamente.') }).finally(() => { if (active) setLoading(false) }); return () => { active = false } }, [])
-
-  async function handleDelete(student: Student) {
-    if (!window.confirm(`Excluir o aluno ${student.name}?`)) return
-    setFeedback(''); setDeletingId(student.id)
-    try { await deleteStudent(student.id); setStudents((current) => current.filter((item) => item.id !== student.id)); setFeedback('Aluno excluído com sucesso.') } catch { setFeedback('Não foi possível excluir o aluno. Tente novamente.') } finally { setDeletingId(null) }
-  }
-
-  return <section className="students-page"><div className="page-heading"><div><p className="eyebrow">StepUp</p><h1>Alunos</h1></div><Link className="button" to="/students/new">Adicionar aluno</Link></div>{feedback && <p className="feedback" role="status">{feedback}</p>}{loading && <div className="state-message">Carregando alunos...</div>}{!loading && error && <div className="state-message error-state" role="alert">{error}</div>}{!loading && !error && students.length === 0 && <div className="state-message"><h2>Nenhum aluno cadastrado</h2><p>Adicione seu primeiro aluno para começar.</p><Link className="button" to="/students/new">Adicionar aluno</Link></div>}{!loading && !error && students.length > 0 && <StudentList students={students} onDelete={handleDelete} deletingId={deletingId} />}</section>
+  const [students, setStudents] = useState<Student[]>([]); const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [feedback, setFeedback] = useState(''); const [deletingId, setDeletingId] = useState<string | null>(null)
+  useEffect(() => { let active = true; listStudents().then(items => { if (active) setStudents(items) }).catch(() => { if (active) setError('Não foi possível carregar os alunos. Tente novamente.') }).finally(() => { if (active) setLoading(false) }); return () => { active = false } }, [])
+  async function handleDelete(student: Student) { if (!window.confirm(`Excluir o aluno ${student.name}?`)) return; setFeedback(''); setDeletingId(student.id); try { await deleteStudent(student.id); setStudents(current => current.filter(item => item.id !== student.id)); setFeedback('Aluno excluído com sucesso.') } catch { setFeedback('Não foi possível excluir o aluno. Tente novamente.') } finally { setDeletingId(null) } }
+  return <section className="students-page"><PageHeader eyebrow="Acompanhamento" title="Alunos" description="Mantenha sua base organizada e acompanhe cada pessoa de perto." action={<Link className="button" to="/students/new"><Plus size={19} weight="bold" />Adicionar aluno</Link>} />{feedback && <p className="feedback" role="status">{feedback}</p>}{loading && <div className="state-message"><p>Carregando alunos...</p></div>}{!loading && error && <div className="state-message error-state" role="alert"><p>{error}</p></div>}{!loading && !error && students.length === 0 && <div className="state-message"><h2>Nenhum aluno cadastrado</h2><p>Adicione seu primeiro aluno para começar.</p><Link className="button" to="/students/new"><Plus size={19} weight="bold" />Adicionar aluno</Link></div>}{!loading && !error && students.length > 0 && <StudentList students={students} onDelete={handleDelete} deletingId={deletingId} />}</section>
 }
