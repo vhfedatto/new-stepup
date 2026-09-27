@@ -1026,3 +1026,58 @@ input:focus {
     gap: 34px;
   }
 }
+/* Student form styles from the functional route, adapted to the current StepUp visual tokens. */
+.form-card {
+  width: min(100%, 580px);
+  margin: 0 auto;
+  padding: 24px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+}
+
+.form-heading {
+  margin-bottom: 24px;
+}
+
+.form-heading h1 {
+  margin-bottom: 0;
+}
+
+.field-error {
+  color: var(--color-error);
+  font-size: .72rem;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.form-actions .button {
+  min-width: 94px;
+}
+
+.button.secondary {
+  color: var(--color-primary-dark);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: none;
+}
+
+.button.secondary:hover {
+  background: var(--color-surface-soft);
+}
+
+@media (max-width: 520px) {
+  .form-actions {
+    flex-direction: column-reverse;
+  }
+
+  .form-actions .button {
+    width: 100%;
+  }
+}

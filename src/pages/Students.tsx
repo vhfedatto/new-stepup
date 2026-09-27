@@ -1,6 +1,6 @@
 import { Plus } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import StudentList from '../components/StudentList'
 import { deleteStudent, listStudents, Student } from '../services/students'
@@ -11,6 +11,12 @@ export default function Students() {
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const location = useLocation()
+
+  useEffect(() => {
+    const message = (location.state as { feedback?: string } | null)?.feedback
+    if (message) setFeedback(message)
+  }, [location.state])
 
   useEffect(() => {
     let active = true
