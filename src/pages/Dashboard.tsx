@@ -1,9 +1,58 @@
-import { Barbell, Pulse, UsersThree } from '@phosphor-icons/react'
-import { useNavigate } from 'react-router-dom'
-import PageHeader from '../components/PageHeader'
-import { getSession } from '../services/auth'
+import { ArrowRight, Barbell, Plus } from '@phosphor-icons/react'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import SectionHeader from '../components/SectionHeader'
+import StudentAvatar from '../components/StudentAvatar'
+import { listStudents, Student } from '../services/students'
 
 export default function Dashboard() {
-  const session = getSession(); const navigate = useNavigate(); const firstName = session?.email?.split('@')[0] || 'profissional'
-  return <section className="page-content"><PageHeader eyebrow="Visão geral" title={`Olá, ${firstName}`} description="Tenha uma visão simples do seu espaço de acompanhamento e continue construindo evolução com seus alunos." /><div className="dashboard-intro"><p className="eyebrow">Seu espaço StepUp</p><h1>Organização para treinar melhor.</h1><p>Estamos preparando novos recursos para deixar sua rotina ainda mais fluida. Por enquanto, comece pela sua lista de alunos.</p></div><div className="dashboard-grid"><article className="dashboard-card"><div className="dashboard-card-icon"><UsersThree size={22} weight="duotone" /></div><h2>Alunos</h2><p>Gerencie seus alunos e seus próximos acompanhamentos.</p><button className="button secondary" onClick={() => navigate('/students')}>Ver alunos</button></article><article className="dashboard-card"><div className="dashboard-card-icon"><Barbell size={22} weight="duotone" /></div><h2>Treinos</h2><p>Em breve, sua organização de treinos ficará aqui.</p></article><article className="dashboard-card"><div className="dashboard-card-icon"><Pulse size={22} weight="duotone" /></div><h2>Atividade</h2><p>Em breve, acompanhe a evolução da sua rotina.</p></article></div></section>
+  const [students, setStudents] = useState<Student[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    listStudents()
+      .then(items => { if (active) setStudents(items.slice(0, 3)) })
+      .catch(() => undefined)
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [])
+
+  return <section className="home-page">
+    <header className="home-greeting">
+      <h1>Olá, personal <span aria-hidden="true">👋</span></h1>
+      <p>Vamos cuidar da evolução dos seus alunos.</p>
+    </header>
+
+    <div className="home-layout">
+      <div className="home-primary-column">
+        <Link className="primary-action" to="/students/new">
+          <span className="primary-action-icon"><Plus size={22} weight="bold" /></span>
+          <span><strong>Adicionar aluno</strong><small>Comece um novo acompanhamento</small></span>
+          <ArrowRight className="primary-action-arrow" size={21} />
+        </Link>
+
+        <section className="home-section">
+          <SectionHeader title="Alunos" action={<Link className="section-link" to="/students">Ver todos <ArrowRight size={16} /></Link>} />
+          <div className="home-student-list">
+            {loading && <p className="inline-state">Carregando...</p>}
+            {!loading && students.length === 0 && <p className="inline-state">Nenhum aluno cadastrado.</p>}
+            {!loading && students.map(student => <Link className="home-student-row" to={`/students/${student.id}/edit`} key={student.id}>
+              <StudentAvatar name={student.name} />
+              <span className="student-copy"><strong>{student.name}</strong><small>{student.email}</small></span>
+              <ArrowRight size={18} aria-hidden="true" />
+            </Link>)}
+          </div>
+        </section>
+      </div>
+
+      <aside className="home-secondary-column">
+        <SectionHeader title="Treinos" />
+        <div className="coming-card">
+          <span className="coming-card-icon"><Barbell size={22} weight="duotone" /></span>
+          <div><strong>Em breve</strong><p>Planejamento de treinos em um só lugar.</p></div>
+        </div>
+      </aside>
+    </div>
+  </section>
 }
