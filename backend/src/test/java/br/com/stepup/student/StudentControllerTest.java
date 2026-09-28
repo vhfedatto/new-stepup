@@ -44,7 +44,7 @@ class StudentControllerTest {
 
         mvc.perform(post("/students").contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"Ana","email":"ana@mail.com"}
+                                {"name":"Ana","email":"ana@mail.com","password":"senha-123"}
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "/students/5"))
@@ -64,6 +64,29 @@ class StudentControllerTest {
     }
 
     @Test
+    void post_semSenha_retorna400NoCampoPassword() throws Exception {
+        mvc.perform(post("/students").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Ana","email":"ana@mail.com"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.password").exists());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void put_semSenha_eValido() throws Exception {
+        when(service.update(eq(1L), eq(5L), any())).thenReturn(
+                new StudentResponse(5L, "Ana", "ana@mail.com", null, null, null, Instant.now(), Instant.now()));
+
+        mvc.perform(put("/students/5").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Ana","email":"ana@mail.com"}
+                                """))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void post_jsonMalformado_retorna400() throws Exception {
         mvc.perform(post("/students").contentType(MediaType.APPLICATION_JSON).content("{ quebrado"))
                 .andExpect(status().isBadRequest());
@@ -75,7 +98,7 @@ class StudentControllerTest {
 
         mvc.perform(post("/students").contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"Ana","email":"ana@mail.com"}
+                                {"name":"Ana","email":"ana@mail.com","password":"senha-123"}
                                 """))
                 .andExpect(status().isConflict());
     }

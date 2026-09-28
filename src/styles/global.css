@@ -45,7 +45,9 @@ body {
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
 }
 
@@ -55,7 +57,9 @@ button {
 }
 
 button:disabled,
-input:disabled {
+input:disabled,
+select:disabled,
+textarea:disabled {
   cursor: not-allowed;
   opacity: .6;
 }
@@ -234,7 +238,7 @@ input:focus-visible,
   bottom: 0;
   left: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--nav-items, 2), minmax(0, 1fr));
   height: calc(72px + env(safe-area-inset-bottom));
   padding: 7px max(22px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(22px, env(safe-area-inset-left));
   background: var(--color-surface);
@@ -693,7 +697,9 @@ label {
   position: relative;
 }
 
-input {
+input,
+select,
+textarea {
   width: 100%;
   min-height: 48px;
   padding: 11px 13px;
@@ -705,7 +711,9 @@ input {
   transition: border-color .16s ease, box-shadow .16s ease;
 }
 
-input:focus {
+input:focus,
+select:focus,
+textarea:focus {
   border-color: var(--color-primary);
   outline: 0;
   box-shadow: 0 0 0 3px var(--color-focus);
@@ -1079,5 +1087,338 @@ input:focus {
 
   .form-actions .button {
     width: 100%;
+  }
+}
+
+/* ---------------------------------------------------------------- Sprint 2/3: exercícios, treinos, aluno */
+textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.field-hint {
+  color: var(--color-muted);
+  font-size: .72rem;
+}
+
+.inline-link {
+  color: var(--color-primary-dark);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.error-text {
+  color: var(--color-error);
+}
+
+.page-section {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.page-subtitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -8px 0 0;
+  color: var(--color-muted);
+  font-size: .78rem;
+}
+
+.status-pill {
+  padding: 2px 9px;
+  color: var(--color-muted);
+  background: var(--color-surface-soft);
+  border-radius: 999px;
+  font-size: .68rem;
+  font-weight: 600;
+}
+
+.back-button {
+  margin-top: 14px;
+}
+
+.button.danger-text {
+  color: var(--color-error);
+}
+
+.button.danger-text:hover {
+  background: var(--color-error-soft);
+}
+
+.form-card.wide {
+  width: min(100%, 760px);
+}
+
+.primary-actions {
+  display: grid;
+  gap: 12px;
+}
+
+.primary-action.secondary-action {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-soft);
+}
+
+.primary-action.secondary-action:hover {
+  background: var(--color-surface-soft);
+}
+
+.primary-action.secondary-action small {
+  color: var(--color-muted);
+}
+
+.primary-action.secondary-action .primary-action-icon {
+  background: var(--color-primary-soft);
+}
+
+.workout-badge {
+  display: grid;
+  flex: 0 0 42px;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: var(--color-muted);
+  background: var(--color-surface-soft);
+  border-radius: 12px;
+}
+
+.workout-badge.done {
+  color: var(--color-success);
+  background: var(--color-primary-soft);
+}
+
+.student-summary {
+  flex: 1;
+}
+
+.profile-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.stat-card {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.stat-card span {
+  color: var(--color-muted);
+  font-size: .68rem;
+}
+
+.stat-card strong {
+  font-size: 1.2rem;
+}
+
+.stat-card .stat-small {
+  font-size: .78rem;
+}
+
+.add-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.builder-list,
+.exercise-steps,
+.session-list {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.builder-item {
+  padding: 12px;
+  background: var(--color-surface-soft);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.builder-item-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.builder-item-actions {
+  display: flex;
+}
+
+.icon-button.danger {
+  color: var(--color-error);
+}
+
+.builder-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.builder-fields > div {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+
+.builder-fields label {
+  margin-top: 0;
+}
+
+.position-badge {
+  display: grid;
+  flex: 0 0 30px;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  border-radius: 50%;
+  font-size: .75rem;
+  font-weight: 600;
+}
+
+.exercise-step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.exercise-step-dose {
+  display: grid;
+  text-align: right;
+}
+
+.exercise-step-dose strong {
+  font-size: .9rem;
+}
+
+.exercise-step-dose small {
+  color: var(--color-muted);
+  font-size: .68rem;
+}
+
+.session-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: .78rem;
+}
+
+.session-list svg {
+  color: var(--color-success);
+}
+
+.complete-panel {
+  display: grid;
+  gap: 10px;
+  margin-top: 26px;
+}
+
+.complete-button {
+  width: 100%;
+  min-height: 52px;
+  font-size: .9rem;
+}
+
+.success-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  color: var(--color-success);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-md);
+}
+
+.success-card strong {
+  color: var(--color-text);
+}
+
+.success-card p {
+  margin: 3px 0 0;
+  color: var(--color-muted);
+  font-size: .78rem;
+}
+
+.sidebar-user {
+  display: grid;
+  gap: 2px;
+  margin: auto 0 8px;
+  padding: 0 12px;
+  font-size: .72rem;
+}
+
+.sidebar-user span {
+  color: var(--color-muted);
+}
+
+.sidebar-user + .sidebar-logout {
+  margin-top: 0;
+}
+
+.development-account {
+  padding: 6px 0;
+  color: var(--color-primary-dark);
+  background: transparent;
+  font-size: .68rem;
+  text-align: left;
+  text-decoration: underline;
+}
+
+@media (max-width: 520px) {
+  .stat-row,
+  .builder-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .stat-row .stat-card:last-child,
+  .builder-fields > div:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 600px) {
+  .primary-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .complete-panel {
+    max-width: 420px;
   }
 }

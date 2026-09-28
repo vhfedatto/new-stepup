@@ -1,33 +1,30 @@
 package br.com.stepup.student;
 
+import br.com.stepup.user.User;
 import jakarta.persistence.*;
 
 import java.time.Instant;
 import java.time.LocalDate;
 
+/**
+ * Vínculo aluno ↔ personal + perfil. Nome, email e senha ficam no {@link User} (papel STUDENT),
+ * que é quem faz login. Excluir = desativar (ver StudentService#delete).
+ */
 @Entity
-@Table(
-        name = "students",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_students_personal_email",
-                columnNames = {"personal_id", "email"}
-        )
-)
+@Table(name = "students")
 public class Student {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false, updatable = false, unique = true)
+    private User user;
+
     /** Personal Trainer dono deste aluno (FK para users.id). Nunca muda depois de criado. */
     @Column(name = "personal_id", nullable = false, updatable = false)
     private Long personalId;
-
-    @Column(nullable = false, length = 120)
-    private String name;
-
-    @Column(nullable = false, length = 160)
-    private String email;
 
     @Column(length = 20)
     private String phone;
@@ -37,6 +34,9 @@ public class Student {
 
     @Column(length = 500)
     private String notes;
+
+    @Column(nullable = false)
+    private boolean active = true;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -48,22 +48,25 @@ public class Student {
     protected Student() {
     }
 
-    public Student(Long personalId, String name, String email, String phone, LocalDate birthDate, String notes) {
+    public Student(User user, Long personalId, String phone, LocalDate birthDate, String notes) {
+        this.user = user;
         this.personalId = personalId;
-        this.name = name;
-        this.email = email;
         this.phone = phone;
         this.birthDate = birthDate;
         this.notes = notes;
     }
 
-    /** Atualiza apenas os campos que o personal pode editar. id, personalId e createdAt ficam protegidos. */
-    public void update(String name, String email, String phone, LocalDate birthDate, String notes) {
-        this.name = name;
-        this.email = email;
+    /** Atualiza apenas o perfil. id, user, personalId e createdAt ficam protegidos. */
+    public void update(String phone, LocalDate birthDate, String notes) {
         this.phone = phone;
         this.birthDate = birthDate;
         this.notes = notes;
+    }
+
+    /** Desativa aluno e login. Treinos e conclusões continuam no banco como histórico. */
+    public void deactivate() {
+        this.active = false;
+        this.user.deactivate();
     }
 
     @PrePersist
@@ -79,12 +82,12 @@ public class Student {
     }
 
     public Long getId() { return id; }
+    public User getUser() { return user; }
     public Long getPersonalId() { return personalId; }
-    public String getName() { return name; }
-    public String getEmail() { return email; }
     public String getPhone() { return phone; }
     public LocalDate getBirthDate() { return birthDate; }
     public String getNotes() { return notes; }
+    public boolean isActive() { return active; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

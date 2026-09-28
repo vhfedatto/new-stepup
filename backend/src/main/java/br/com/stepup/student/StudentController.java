@@ -6,6 +6,7 @@ import br.com.stepup.student.dto.StudentResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
@@ -34,7 +35,8 @@ public class StudentController {
     }
 
     @PostMapping
-    public ResponseEntity<StudentResponse> create(@Valid @RequestBody StudentRequest request) {
+    public ResponseEntity<StudentResponse> create(
+            @Validated(StudentRequest.OnCreate.class) @RequestBody StudentRequest request) {
         StudentResponse created = service.create(currentPersonal.getCurrentPersonalId(), request);
         return ResponseEntity.created(URI.create("/students/" + created.id())).body(created);
     }

@@ -2,13 +2,11 @@ package br.com.stepup.common.security;
 
 /**
  * Descobre qual Personal Trainer está fazendo a requisição.
- *
- * Contrato combinado com o Back A (autenticação): quando o login/JWT estiver pronto,
- * ele cria uma implementação que lê o usuário autenticado do SecurityContext
- * e remove/desliga a DevHeaderCurrentPersonalProvider.
+ * Implementação: {@link SecurityCurrentUser}, que lê o usuário autenticado pelo JWT.
+ * O id NUNCA vem do corpo, da URL ou de header enviado pelo cliente.
  */
 public interface CurrentPersonalProvider {
 
-    /** @throws br.com.stepup.common.exception.UnauthorizedException se não houver personal autenticado */
+    /** @throws org.springframework.security.access.AccessDeniedException se o usuário autenticado não for PERSONAL */
     Long getCurrentPersonalId();
 }

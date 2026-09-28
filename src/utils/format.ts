@@ -1,0 +1,24 @@
+const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
+
+export function formatDateTime(iso: string) {
+  return dateTime.format(new Date(iso))
+}
+
+export function formatDate(iso: string) {
+  return date.format(new Date(iso))
+}
+
+/** "Concluído 3x · último em 28/09/2026 13:40" ou "Ainda não concluído". */
+export function completionLabel(count: number, lastCompletedAt: string | null) {
+  if (!count || !lastCompletedAt) return 'Ainda não concluído'
+  return `Concluído ${count}x · último em ${formatDateTime(lastCompletedAt)}`
+}
+
+export function formatRest(seconds: number | null) {
+  if (seconds === null || seconds === undefined) return 'Descanso livre'
+  if (seconds < 60) return `${seconds}s de descanso`
+  const minutes = Math.floor(seconds / 60)
+  const rest = seconds % 60
+  return `${minutes}min${rest ? ` ${rest}s` : ''} de descanso`
+}
