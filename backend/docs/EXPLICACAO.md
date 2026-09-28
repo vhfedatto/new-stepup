@@ -1,3 +1,6 @@
+> **Atualização (Sprint 2):** o header `X-Personal-Id` e o H2 foram removidos. A identificação agora é por login/JWT
+> (`POST /auth/login`), o banco é PostgreSQL e o aluno tem login próprio. Veja `README.md` e `docs/BANCO.md`.
+
 # StepUp — Sprint 1, Back-end B: CRUD de Alunos (S1-B03 / STEP-06)
 
 ## 1. O que é a sua entrega

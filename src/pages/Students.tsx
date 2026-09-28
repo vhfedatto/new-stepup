@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import StudentList from '../components/StudentList'
+import { errorMessage } from '../services/api'
 import { deleteStudent, listStudents, Student } from '../services/students'
 
 export default function Students() {
@@ -10,7 +11,7 @@ export default function Students() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
-  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
   const location = useLocation()
 
   useEffect(() => {
@@ -22,21 +23,21 @@ export default function Students() {
     let active = true
     listStudents()
       .then(items => { if (active) setStudents(items) })
-      .catch(() => { if (active) setError('Não foi possível carregar os alunos. Tente novamente.') })
+      .catch((err) => { if (active) setError(errorMessage(err, 'Não foi possível carregar os alunos. Tente novamente.')) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [])
 
   async function handleDelete(student: Student) {
-    if (!window.confirm(`Excluir o aluno ${student.name}?`)) return
+    if (!window.confirm(`Excluir o aluno ${student.name}? Ele perde o acesso ao StepUp; treinos e conclusões ficam no histórico.`)) return
     setFeedback('')
     setDeletingId(student.id)
     try {
       await deleteStudent(student.id)
       setStudents(current => current.filter(item => item.id !== student.id))
       setFeedback('Aluno excluído com sucesso.')
-    } catch {
-      setFeedback('Não foi possível excluir o aluno. Tente novamente.')
+    } catch (err) {
+      setFeedback(errorMessage(err, 'Não foi possível excluir o aluno. Tente novamente.'))
     } finally {
       setDeletingId(null)
     }

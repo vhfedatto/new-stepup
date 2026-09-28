@@ -1,18 +1,33 @@
 import { Eye, EyeSlash, Heartbeat } from '@phosphor-icons/react'
 import { FormEvent, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Location, useLocation, useNavigate } from 'react-router-dom'
 import AppLogo from '../components/AppLogo'
-import { developmentCredentials, getSession, login } from '../services/auth'
+import { developmentAccounts, getSession, login } from '../services/auth'
+import { homePathFor, Role } from '../services/session'
+
+type LoginState = { from?: Location; expired?: boolean } | null
+
+/** Volta para a página que pediu login, se ela for da área do papel que entrou. */
+function destinationFor(role: Role, state: LoginState) {
+  const from = state?.from?.pathname
+  const studentArea = from?.startsWith('/my-workouts')
+  if (from && from !== '/login' && (role === 'STUDENT') === Boolean(studentArea)) return from + (state?.from?.search ?? '')
+  return homePathFor(role)
+}
 
 export default function Login() {
   const navigate = useNavigate()
+  const state = useLocation().state as LoginState
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(state?.expired ? 'Sua sessão expirou. Entre novamente.' : '')
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
 
-  useEffect(() => { if (getSession()) navigate('/dashboard', { replace: true }) }, [navigate])
+  useEffect(() => {
+    const session = getSession()
+    if (session) navigate(homePathFor(session.user.role), { replace: true })
+  }, [navigate])
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -21,8 +36,8 @@ export default function Login() {
     if (!/^\S+@\S+\.\S+$/.test(email)) return setError('Digite um e-mail válido.')
     setLoading(true)
     try {
-      await login(email, password)
-      navigate('/dashboard', { replace: true })
+      const session = await login(email, password)
+      navigate(destinationFor(session.user.role, state), { replace: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível entrar.')
     } finally {
@@ -54,7 +69,12 @@ export default function Login() {
           {error && <div className="form-error" role="alert">{error}</div>}
           <button className="button" type="submit" disabled={loading}>{loading ? 'Entrando...' : 'Entrar'}</button>
         </form>
-        <aside className="development-hint"><strong>Acesso de desenvolvimento</strong><span>{developmentCredentials.email}</span><span>{developmentCredentials.password}</span></aside>
+        {developmentAccounts.length > 0 && <aside className="development-hint">
+          <strong>Acesso de desenvolvimento (seed do backend)</strong>
+          {developmentAccounts.map(account => <button key={account.email} type="button" className="development-account" onClick={() => { setEmail(account.email); setPassword(account.password); setError('') }} disabled={loading}>
+            {account.label}: {account.email} / {account.password}
+          </button>)}
+        </aside>}
       </div>
     </section>
   </main>

@@ -6,16 +6,16 @@ import StudentAvatar from './StudentAvatar'
 type StudentListProps = {
   students: Student[]
   onDelete: (student: Student) => void
-  deletingId: string | null
+  deletingId: number | null
 }
 
 export default function StudentList({ students, onDelete, deletingId }: StudentListProps) {
   return <div className="student-list" role="list">
     {students.map(student => <article className="student-row" key={student.id} role="listitem">
-      <div className="student-summary">
+      <Link className="student-summary" to={`/students/${student.id}`}>
         <StudentAvatar name={student.name} />
         <div className="student-copy"><h2>{student.name}</h2><p>{student.email}</p></div>
-      </div>
+      </Link>
       <details className="student-menu">
         <summary aria-label={`Ações para ${student.name}`}><DotsThree size={24} weight="bold" /></summary>
         <div className="student-menu-popover">

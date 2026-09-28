@@ -1,68 +1,37 @@
-import { apiConfig } from './api'
+import { apiRequest } from './api'
 
 export interface Student {
-  id: string
+  id: number
   name: string
   email: string
+  phone: string | null
+  birthDate: string | null
+  notes: string | null
+  createdAt: string
+  updatedAt: string
 }
 
-const MOCK_STORAGE_KEY = 'stepup.students'
-const initialMockStudents: Student[] = [
-  { id: 'student-1', name: 'Ana Silva', email: 'ana@example.com' },
-  { id: 'student-2', name: 'Bruno Costa', email: 'bruno@example.com' },
-]
+/** password: obrigatória no cadastro (login inicial do aluno); na edição, vazia = manter a atual. */
+export type StudentInput = { name: string; email: string; password?: string }
 
-function isApiConfigured() { return Boolean(apiConfig.baseUrl) }
-
-function getMockStudents(): Student[] {
-  const stored = localStorage.getItem(MOCK_STORAGE_KEY)
-  if (!stored) { localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify(initialMockStudents)); return initialMockStudents }
-  try { return JSON.parse(stored) as Student[] } catch { localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify(initialMockStudents)); return initialMockStudents }
+export function listStudents() {
+  return apiRequest<Student[]>('/students')
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${apiConfig.baseUrl}${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } })
-  if (!response.ok) throw new Error('Não foi possível concluir a operação. Tente novamente.')
-  return response.json() as Promise<T>
+export function getStudentById(id: number | string) {
+  return apiRequest<Student>(`/students/${id}`)
 }
 
-export async function listStudents(): Promise<Student[]> {
-  if (isApiConfigured()) return request<Student[]>('/students')
-  await new Promise((resolve) => setTimeout(resolve, 450))
-  return getMockStudents()
+export function createStudent(data: StudentInput) {
+  return apiRequest<Student>('/students', { method: 'POST', body: data })
 }
 
-export async function getStudentById(id: string): Promise<Student> {
-  if (isApiConfigured()) return request<Student>(`/students/${id}`)
-  await new Promise((resolve) => setTimeout(resolve, 300))
-  const student = getMockStudents().find((item) => item.id === id)
-  if (!student) throw new Error('Aluno não encontrado.')
-  return student
+export function updateStudent(id: number | string, data: StudentInput) {
+  const body = { ...data, password: data.password ? data.password : undefined }
+  return apiRequest<Student>(`/students/${id}`, { method: 'PUT', body })
 }
 
-export async function createStudent(data: Omit<Student, 'id'>): Promise<Student> {
-  if (isApiConfigured()) return request<Student>('/students', { method: 'POST', body: JSON.stringify(data) })
-  await new Promise((resolve) => setTimeout(resolve, 350))
-  const student = { id: `student-${Date.now()}`, ...data }
-  localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify([...getMockStudents(), student]))
-  return student
-}
-
-export async function updateStudent(id: string, data: Omit<Student, 'id'>): Promise<Student> {
-  if (isApiConfigured()) return request<Student>(`/students/${id}`, { method: 'PUT', body: JSON.stringify(data) })
-  await new Promise((resolve) => setTimeout(resolve, 350))
-  const students = getMockStudents()
-  const index = students.findIndex((student) => student.id === id)
-  if (index === -1) throw new Error('Aluno não encontrado.')
-  const student = { id, ...data }
-  students[index] = student
-  localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify(students))
-  return student
-}
-
-export async function deleteStudent(id: string): Promise<void> {
-  if (isApiConfigured()) { await request(`/students/${id}`, { method: 'DELETE' }); return }
-  await new Promise((resolve) => setTimeout(resolve, 350))
-  const students = getMockStudents().filter((student) => student.id !== id)
-  localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify(students))
+/** Desativa o aluno (e o login dele). Treinos e conclusões continuam no histórico. */
+export function deleteStudent(id: number | string) {
+  return apiRequest<void>(`/students/${id}`, { method: 'DELETE' })
 }

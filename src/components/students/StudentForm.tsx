@@ -1,34 +1,38 @@
 import { FormEvent, useEffect, useState } from 'react'
-import { Student } from '../../services/students'
+import { ApiError } from '../../services/api'
+import { StudentInput } from '../../services/students'
 
-type StudentFormValues = Omit<Student, 'id'>
+type StudentFormValues = Required<StudentInput>
+type FieldErrors = Partial<Record<keyof StudentFormValues, string>>
 
 type StudentFormProps = {
   mode: 'create' | 'edit'
-  initialValues?: StudentFormValues
+  initialValues?: StudentInput
   loading?: boolean
   loadError?: string
-  onSubmit: (values: StudentFormValues) => Promise<void>
+  onSubmit: (values: StudentInput) => Promise<void>
   onCancel: () => void
 }
 
-const emptyValues: StudentFormValues = { name: '', email: '' }
+const emptyValues: StudentFormValues = { name: '', email: '', password: '' }
 
 export default function StudentForm({ mode, initialValues, loading = false, loadError = '', onSubmit, onCancel }: StudentFormProps) {
-  const [values, setValues] = useState<StudentFormValues>(initialValues ?? emptyValues)
-  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof StudentFormValues, string>>>({})
+  const [values, setValues] = useState<StudentFormValues>({ ...emptyValues, ...initialValues })
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [submitError, setSubmitError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
-    if (initialValues) setValues(initialValues)
+    if (initialValues) setValues({ ...emptyValues, ...initialValues, password: '' })
   }, [initialValues])
 
   function validate() {
-    const errors: Partial<Record<keyof StudentFormValues, string>> = {}
+    const errors: FieldErrors = {}
     if (!values.name.trim()) errors.name = 'Informe o nome do aluno.'
     if (!values.email.trim()) errors.email = 'Informe o email do aluno.'
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errors.email = 'Informe um email válido.'
+    if (mode === 'create' && !values.password) errors.password = 'Defina a senha inicial do aluno.'
+    else if (values.password && (values.password.length < 8 || values.password.length > 72)) errors.password = 'A senha deve ter entre 8 e 72 caracteres.'
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -45,8 +49,9 @@ export default function StudentForm({ mode, initialValues, loading = false, load
     setSubmitting(true)
     setSubmitError('')
     try {
-      await onSubmit({ name: values.name.trim(), email: values.email.trim() })
+      await onSubmit({ name: values.name.trim(), email: values.email.trim(), password: values.password || undefined })
     } catch (error) {
+      if (error instanceof ApiError && Object.keys(error.fieldErrors).length > 0) setFieldErrors(error.fieldErrors as FieldErrors)
       setSubmitError(error instanceof Error ? error.message : 'Não foi possível salvar o aluno. Tente novamente.')
     } finally {
       setSubmitting(false)
@@ -66,6 +71,11 @@ export default function StudentForm({ mode, initialValues, loading = false, load
       <label htmlFor="student-email">Email</label>
       <input id="student-email" name="email" type="email" value={values.email} onChange={(event) => updateField('email', event.target.value)} aria-invalid={Boolean(fieldErrors.email)} aria-describedby={fieldErrors.email ? 'student-email-error' : undefined} disabled={submitting} />
       {fieldErrors.email && <span className="field-error" id="student-email-error">{fieldErrors.email}</span>}
+      <label htmlFor="student-password">{mode === 'create' ? 'Senha inicial do aluno' : 'Nova senha (opcional)'}</label>
+      <input id="student-password" name="password" type="password" autoComplete="new-password" value={values.password} onChange={(event) => updateField('password', event.target.value)} aria-invalid={Boolean(fieldErrors.password)} aria-describedby={fieldErrors.password ? 'student-password-error' : 'student-password-hint'} disabled={submitting} />
+      {fieldErrors.password
+        ? <span className="field-error" id="student-password-error">{fieldErrors.password}</span>
+        : <span className="field-hint" id="student-password-hint">{mode === 'create' ? 'O aluno entra no StepUp com este email e senha (mínimo 8 caracteres).' : 'Deixe em branco para manter a senha atual.'}</span>}
       <div className="form-actions">
         <button className="button secondary" type="button" onClick={onCancel} disabled={submitting}>Cancelar</button>
         <button className="button" type="submit" disabled={submitting}>{submitting ? 'Salvando...' : 'Salvar'}</button>

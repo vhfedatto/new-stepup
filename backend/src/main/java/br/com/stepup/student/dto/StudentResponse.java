@@ -18,7 +18,7 @@ public record StudentResponse(
 ) {
     public static StudentResponse from(Student s) {
         return new StudentResponse(
-                s.getId(), s.getName(), s.getEmail(), s.getPhone(),
+                s.getId(), s.getUser().getName(), s.getUser().getEmail(), s.getPhone(),
                 s.getBirthDate(), s.getNotes(), s.getCreatedAt(), s.getUpdatedAt()
         );
     }
