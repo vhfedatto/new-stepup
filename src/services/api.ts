@@ -14,6 +14,10 @@ export class ApiError extends Error {
   }
 }
 
+function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: unknown
@@ -63,7 +67,16 @@ export async function apiFetch(path: string, { method = 'GET', body, headers = {
 export async function apiRequest<T>(path: string, options?: RequestOptions): Promise<T> {
   const response = await apiFetch(path, options)
   if (response.status === 204) return undefined as T
-  return response.json() as Promise<T>
+  let payload: unknown
+  try {
+    payload = await response.json()
+  } catch {
+    throw new ApiError(0, 'O servidor devolveu uma resposta inválida. Tente novamente.')
+  }
+  if (payload === null || (!isJsonObject(payload) && !Array.isArray(payload))) {
+    throw new ApiError(0, 'O servidor devolveu uma resposta inválida. Tente novamente.')
+  }
+  return payload as T
 }
 
 /** Mensagem amigável para qualquer erro capturado. */

@@ -29,6 +29,7 @@ export default function Students() {
   }, [])
 
   async function handleDelete(student: Student) {
+    if (deletingId !== null) return
     if (!window.confirm(`Excluir o aluno ${student.name}? Ele perde o acesso ao StepUp; treinos e conclusões ficam no histórico.`)) return
     setFeedback('')
     setDeletingId(student.id)
