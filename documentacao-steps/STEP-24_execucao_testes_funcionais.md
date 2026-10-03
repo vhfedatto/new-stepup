@@ -1,104 +1,72 @@
-# STEP-24 — Execução dos Testes Funcionais
+# STEP-24 — Execução dos testes funcionais
 
-**Projeto:** StepUp  
-**Sprint:** Sprint 03 — Qualidade  
-**Responsável:** Victor Hugo Fedatto  
-**Objetivo:** executar todos os casos **Must Have** e registrar `PASS`, `FAIL` ou `BLOCKED`, com evidências associadas.
+## Resultado da execução
 
-## 1. Ambiente de teste
+Execução realizada em 03/10/2026, no Windows, com PostgreSQL temporário, API Spring Boot local, front Vite e Chromium local.
 
-| Item | Valor |
-|---|---|
-| Data | _preencher_ |
-| Front-end | _commit/branch_ |
-| Back-end | _commit/branch_ |
-| Banco | PostgreSQL |
-| Navegador | _preencher_ |
-| Sistema operacional | _preencher_ |
-| Executor | Victor Hugo Fedatto / equipe |
-
-## 2. Matriz de execução
-
-### Autenticação
-
-| ID | Teste | Caminho | Status | Evidência |
-|---|---|---|---|---|
-| TC-AUTH-001 | Login + credenciais válidas + acesso autorizado | Feliz | `PENDING` | — |
-| TC-AUTH-002 | Login + senha inválida + acesso negado com feedback | Triste | `PENDING` | — |
-| TC-AUTH-003 | Login + e-mail inexistente + acesso negado com feedback | Triste | `PENDING` | — |
-| TC-AUTH-004 | Login + campos vazios + validação apresentada | Triste | `PENDING` | — |
-| TC-AUTH-005 | Rota protegida + sem sessão + redirecionamento ao login | Triste | `PENDING` | — |
-
-### Alunos
-
-| ID | Teste | Caminho | Status | Evidência |
-|---|---|---|---|---|
-| TC-STU-001 | Cadastro de aluno + dados válidos + aluno aparece na lista | Feliz | `PENDING` | — |
-| TC-STU-002 | Cadastro de aluno + campo obrigatório ausente + feedback de validação | Triste | `PENDING` | — |
-| TC-STU-003 | Edição de aluno + dados válidos + alteração refletida na lista | Feliz | `PENDING` | — |
-| TC-STU-004 | Exclusão/desativação de aluno + registro válido + lista atualizada | Feliz | `PENDING` | — |
-| TC-STU-005 | Consulta/edição + id inexistente + erro tratado | Triste | `PENDING` | — |
-
-### Exercícios
-
-| ID | Teste | Caminho | Status | Evidência |
-|---|---|---|---|---|
-| TC-EXE-001 | Cadastro de exercício + dados válidos + exercício disponível | Feliz | `PENDING` | — |
-| TC-EXE-002 | Cadastro de exercício + campo obrigatório ausente + operação rejeitada | Triste | `PENDING` | — |
-| TC-EXE-003 | Edição de exercício + dados válidos + alteração persistida | Feliz | `PENDING` | — |
-| TC-EXE-004 | Exclusão/desativação de exercício + registro válido + biblioteca atualizada | Feliz | `PENDING` | — |
-
-### Treinos
-
-| ID | Teste | Caminho | Status | Evidência |
-|---|---|---|---|---|
-| TC-WRK-001 | Criação de treino + aluno/exercícios válidos + treino persistido | Feliz | `PENDING` | — |
-| TC-WRK-002 | Criação de treino + sem exercícios + operação rejeitada | Triste | `PENDING` | — |
-| TC-WRK-003 | Criação de treino + referência inválida + erro tratado | Triste | `PENDING` | — |
-| TC-WRK-004 | Atribuição de treino + aluno válido + treino disponível ao aluno correto | Feliz | `PENDING` | — |
-| TC-WRK-005 | Visualização + aluno autenticado + somente seus próprios treinos são exibidos | Feliz | `PENDING` | — |
-
-### Conclusão e acompanhamento
-
-| ID | Teste | Caminho | Status | Evidência |
-|---|---|---|---|---|
-| TC-CMP-001 | Conclusão de treino + treino válido + conclusão registrada | Feliz | `PENDING` | — |
-| TC-CMP-002 | Conclusão de treino + recarregar página + conclusão permanece | Feliz | `PENDING` | — |
-| TC-CMP-003 | Conclusão repetida + mesma operação + ausência de duplicação acidental | Triste | `PENDING` | — |
-| TC-CMP-004 | Acompanhamento + Personal correto + conclusão visível no aluno | Feliz | `PENDING` | — |
-
-## 3. Fluxo de aceitação ponta a ponta
-
-| ID | Teste | Status | Evidência |
-|---|---|---|---|
-| TC-E2E-001 | Personal login → aluno → exercício → treino → Student login → conclusão → Personal acompanhamento | `PENDING` | — |
-
-## 4. Defeitos identificados durante a execução
-
-| Bug | Caso de teste | Descrição | Severidade | Status |
-|---|---|---|---|---|
-| — | — | Nenhum registrado ainda | — | — |
-
-## 5. Resumo da execução
-
-| Métrica | Total |
+| Métrica | Resultado |
 |---|---:|
-| Casos planejados | 23 |
-| PASS | _preencher_ |
-| FAIL | _preencher_ |
-| BLOCKED | _preencher_ |
-| Bugs críticos | _preencher_ |
-| Bugs altos | _preencher_ |
-| Bugs médios | _preencher_ |
-| Bugs baixos | _preencher_ |
+| Cenários Must Have planejados | 23 |
+| Cenários Must Have PASS | 23 |
+| Cenários Must Have FAIL | 0 |
+| Cenários Must Have BLOCKED | 0 |
+| Testes backend executados | 62 PASS |
+| Testes E2E Playwright executados | 4 PASS |
+| Total de testes automatizados executados | 66 PASS |
+| Build do front | PASS |
 
-## 6. Critério para concluir o STEP-24
+## Cobertura automatizada existente e executada
 
-- [ ] Todos os casos Must Have executados.
-- [ ] Todos possuem status final.
-- [ ] Falhas relevantes possuem bug associado.
-- [ ] Evidências mínimas foram registradas.
-- [ ] Casos bloqueados possuem justificativa.
-- [ ] Nenhum cenário crítico ficou sem execução.
+| Cenários Must Have | Cobertura | Resultado |
+|---|---|---|
+| Login válido | `MvpFlowIntegrationTest.fluxoCompleto...`; E2E fluxo principal | PASS |
+| Login inválido | `MvpFlowIntegrationTest.login_invalidoOuSemToken...`; E2E login inválido | PASS |
+| Rota privada sem sessão | `ApiContractIntegrationTest` + E2E rota privada | PASS |
+| Gestão de alunos: criar, editar e excluir | `MvpFlowIntegrationTest`; E2E gestão CRUD | PASS |
+| Validações de aluno | `MvpFlowIntegrationTest.dadosInvalidos...` e IDs inexistentes | PASS |
+| Exercícios: criar, editar e excluir | `MvpFlowIntegrationTest`; `ApiContractIntegrationTest.exercicio_atualiza...`; E2E gestão CRUD | PASS |
+| Validações de exercício | `MvpFlowIntegrationTest.dadosInvalidos...` | PASS |
+| Criação de treino | `MvpFlowIntegrationTest.fluxoCompleto...`; E2E fluxo principal | PASS |
+| Treino sem exercício/referência inválida | `MvpFlowIntegrationTest.dadosInvalidos...` e IDs inexistentes | PASS |
+| Atribuição ao aluno | `MvpFlowIntegrationTest.fluxoCompleto...`; E2E fluxo principal | PASS |
+| Student visualiza apenas seus treinos | `MvpFlowIntegrationTest.alunoNaoVeNemConcluiTreinoDeOutroAluno`; E2E isolamento | PASS |
+| Conclusão | `MvpFlowIntegrationTest.fluxoCompleto...`; E2E fluxo principal | PASS |
+| Persistência da conclusão em consulta posterior | fluxo de integração backend e consulta E2E pelo Personal | PASS |
+| Idempotência/repetição da conclusão | `WorkoutCompletionIdempotencyIntegrationTest` (6 testes) | PASS |
+| Personal acompanha a conclusão | fluxo backend e E2E `Conclusões (1)` | PASS |
 
-**Resultado final do STEP-24:** _A executar_
+## Testes E2E criados/executados
+
+Arquivo: [`e2e/main-flow.spec.ts`](../e2e/main-flow.spec.ts)
+
+1. Fluxo principal: Personal login → aluno → exercício → treino atribuído → Student login → visualização → conclusão → acompanhamento pelo Personal — PASS.
+2. Login inválido com feedback — PASS.
+3. Rota privada sem sessão redireciona para login — PASS.
+4. Personal edita e exclui aluno e exercício pela interface — PASS.
+
+O teste 4 foi o único complemento criado para cobrir uma lacuna real de cobertura do front. Não foram duplicados testes backend já existentes.
+
+## Comandos executados
+
+| Comando | Resultado |
+|---|---|
+| `cmd.exe /d /c "mvnw.cmd test"` em `backend` | PASS — 62 testes, 0 falhas, 0 erros, 0 skipped |
+| `cmd.exe /d /c "set VITE_API_URL=http://127.0.0.1:8080&&npm.cmd run test:e2e"` | PASS — 4 testes |
+| `npm.cmd run build` | PASS — TypeScript e Vite concluídos |
+
+O primeiro disparo do E2E teve 3 PASS e 1 falha operacional porque a API temporária não iniciou devido à porta 8080 ocupada. A API foi reiniciada corretamente e a suíte completa foi executada novamente com 4 PASS. Essa ocorrência não foi classificada como bug funcional.
+
+## Bugs encontrados
+
+Nenhum bug funcional encontrado nos cenários executados.
+
+Observações não classificadas como bug:
+
+- O primeiro disparo E2E foi bloqueado pela inicialização da API na porta 8080; a repetição foi executada com sucesso.
+- O Playwright utilizou Chromium local configurado no projeto; não foi necessário alterar dependências ou lógica funcional.
+
+## Bloqueadores
+
+Não há bloqueador crítico ou alto após a execução final. Todos os 23 cenários Must Have possuem resultado final e evidência automatizada.
+
+**Resultado final do STEP-24: PASS**

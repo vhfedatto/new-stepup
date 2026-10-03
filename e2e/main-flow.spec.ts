@@ -8,6 +8,9 @@ async function login(page: Page, email: string, password: string) {
   await page.getByLabel('E-mail').fill(email)
   await page.getByRole('textbox', { name: 'Senha' }).fill(password)
   await page.getByRole('button', { name: 'Entrar' }).click()
+  if (email !== PERSONAL_EMAIL || password !== 'senha-incorreta') {
+    await expect(page).toHaveURL(/\/(dashboard|my-workouts)$/)
+  }
 }
 
 async function logout(page: Page) {
@@ -101,5 +104,57 @@ test.describe('STEP-18 — fluxo principal Front → API → Banco', () => {
   test('rota privada sem sessão redireciona para login', async ({ page }) => {
     await page.goto('/students')
     await expect(page).toHaveURL(/\/login$/)
+  })
+
+  test('personal edita e exclui aluno e exercÃ­cio pela interface', async ({ page }) => {
+    const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`
+    const studentName = `Aluno CRUD ${suffix}`
+    const editedStudentName = `${studentName} Editado`
+    const studentEmail = `aluno-crud-${suffix}@test.dev`
+    const exerciseName = `Exercicio CRUD ${suffix}`
+    const editedExerciseName = `${exerciseName} Editado`
+
+    await login(page, PERSONAL_EMAIL, STUDENT_PASSWORD)
+
+    await page.goto('/students/new')
+    await page.getByLabel('Nome').fill(studentName)
+    await page.getByLabel('Email').fill(studentEmail)
+    await page.getByLabel('Senha inicial do aluno').fill(STUDENT_PASSWORD)
+    await page.getByRole('button', { name: 'Salvar' }).click()
+    await expect(page).toHaveURL(/\/students$/)
+
+    const studentRow = page.locator('article.student-row').filter({ hasText: studentName })
+    await studentRow.locator('summary').click()
+    await studentRow.getByRole('link', { name: 'Editar' }).click()
+    await page.getByLabel('Nome').fill(editedStudentName)
+    await page.getByRole('button', { name: 'Salvar' }).click()
+    await expect(page).toHaveURL(/\/students$/)
+    await expect(page.getByText(editedStudentName, { exact: true })).toBeVisible()
+
+    const editedStudentRow = page.locator('article.student-row').filter({ hasText: editedStudentName })
+    await editedStudentRow.locator('summary').click()
+    page.once('dialog', dialog => dialog.accept())
+    await editedStudentRow.getByRole('button', { name: 'Excluir' }).click()
+    await expect(editedStudentRow).toHaveCount(0)
+
+    await page.goto('/exercises/new')
+    await page.getByLabel('Nome').fill(exerciseName)
+    await page.getByLabel('Grupo muscular (opcional)').fill('Core')
+    await page.getByRole('button', { name: 'Salvar' }).click()
+    await expect(page).toHaveURL(/\/exercises$/)
+
+    const exerciseRow = page.locator('article.student-row').filter({ hasText: exerciseName })
+    await exerciseRow.locator('summary').click()
+    await exerciseRow.getByRole('link', { name: 'Editar' }).click()
+    await page.getByLabel('Nome').fill(editedExerciseName)
+    await page.getByRole('button', { name: 'Salvar' }).click()
+    await expect(page).toHaveURL(/\/exercises$/)
+    await expect(page.getByText(editedExerciseName, { exact: true })).toBeVisible()
+
+    const editedExerciseRow = page.locator('article.student-row').filter({ hasText: editedExerciseName })
+    await editedExerciseRow.locator('summary').click()
+    page.once('dialog', dialog => dialog.accept())
+    await editedExerciseRow.getByRole('button', { name: 'Excluir' }).click()
+    await expect(editedExerciseRow).toHaveCount(0)
   })
 })
