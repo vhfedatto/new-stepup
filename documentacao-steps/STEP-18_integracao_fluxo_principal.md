@@ -1,74 +1,69 @@
 # STEP-18 — Teste de integração do fluxo principal
 
 **Projeto:** StepUp  
-**Sprint:** Sprint 02 — Core  
-**Objetivo:** validar o fluxo completo **Front → API → Banco** antes do fechamento do MVP.
+**Objetivo:** validar o fluxo real **Front → API → Banco**.
 
-## 1. Resultado da análise da estrutura atual
+## 1. Estrutura encontrada
 
-O repositório não possui Playwright, Cypress ou outro framework E2E instalado/configurado. Também não há script E2E no `package.json`.
+- O front possui login, alunos, exercícios, criação de treinos, visão do Student, conclusão e acompanhamento do Personal.
+- O backend Spring Boot possui os endpoints correspondentes, migrations Flyway V1–V7 e seed dev para Personal/Student.
+- `@playwright/test` já estava declarado em `package.json` e `package-lock.json`, mas a instalação local estava incompleta. A dependência foi restaurada; nenhuma dependência nova foi adicionada.
+- Já existiam testes de integração backend em `backend/src/test`; o teste E2E não duplicou esses cenários.
 
-O fluxo do Step 18 não está disponível de ponta a ponta na implementação atual:
+## 2. Implementação do Step
 
-- Front: login de Personal mockado em `src/services/auth.ts`, proteção de rotas por `localStorage` e CRUD de alunos.
-- API: Spring Boot com migrations/seed de usuários e CRUD de alunos; em `dev`, a API identifica o Personal pelo header `X-Personal-Id`.
-- Banco: H2 em memória no profile `dev`, com tabelas `users` e `students`.
-- Ausentes no front e no backend: login real de Personal/Student, exercícios, treinos, atribuição, visualização de treino pelo Student, conclusão e acompanhamento da conclusão.
+Arquivos adicionados/alterados:
 
-Não foi criado framework E2E, fixture ou feature de domínio, pois isso excederia o escopo deste Step e alteraria a lógica existente.
+- `playwright.config.ts`: configuração mínima, um projeto Chromium, servidor Vite automático e suporte opcional ao Chrome local via `PLAYWRIGHT_EXECUTABLE_PATH`.
+- `e2e/main-flow.spec.ts`: um spec com três casos, usando dados únicos por execução.
+- `package.json`: script `test:e2e`.
 
-## 2. Pré-condições para execução futura
+Credenciais seed usadas:
 
-- Implementar os domínios e rotas de exercício, treino, atribuição e conclusão.
-- Disponibilizar autenticação real para os perfis `PERSONAL` e `STUDENT`.
-- Definir seed/credenciais de teste para os dois perfis.
-- Adicionar Playwright ou outro runner E2E ao projeto, quando o fluxo estiver disponível.
-- Executar front e API com banco persistente ou banco de teste controlado.
+- Personal: `personal@stepup.dev` / `stepup123`
+- Student seed para isolamento: `aluno@stepup.dev` / `stepup123`
 
-## 3. Caso principal — caminho feliz
+Pré-condições: API em `http://127.0.0.1:8080`, front em `http://127.0.0.1:5173` e banco PostgreSQL com profile `dev`/seed ativo.
 
-### TC-INT-001 — Fluxo completo + persistência
+## 3. Casos executados
 
-**Status:** `BLOCKED` — não executado; o fluxo ainda não existe integralmente no produto.
+### TC-INT-001 — Happy path Front → API → Banco
 
-Passos planejados:
+**Status:** `PASS`
 
-1. Personal realiza login.
-2. Personal cadastra ou seleciona um aluno.
+1. Personal faz login.
+2. Personal cadastra um aluno com credenciais únicas.
 3. Personal cadastra um exercício.
-4. Personal cria um treino.
-5. Personal atribui o treino ao aluno.
-6. Student realiza login.
-7. Student visualiza o treino atribuído.
-8. Student conclui o treino.
-9. Personal consulta a conclusão.
+4. Personal cria um treino e seleciona explicitamente o exercício criado.
+5. Treino é atribuído ao aluno.
+6. Student faz login e visualiza o treino.
+7. Student conclui o treino.
+8. Personal consulta o detalhe e confirma uma conclusão persistida.
 
-**Resultado esperado:** os dados atravessam Front → API → Banco, permanecem vinculados ao aluno correto e a conclusão é recuperada pelo Personal.
+### TC-INT-002 — Login inválido
 
-## 4. Cenários críticos planejados
+**Status:** `PASS` — permanece em `/login` e exibe alerta.
 
-| ID | Cenário | Status | Motivo |
-|---|---|---|---|
-| TC-INT-002 | Login inválido | `BLOCKED` | Não existe autenticação real nem teste E2E configurado. |
-| TC-INT-003 | Rota privada sem sessão | `NÃO EXECUTADO` | A proteção atual existe no front, mas não há runner E2E instalado. |
-| TC-INT-004 | Student tenta acessar dados de outro aluno | `BLOCKED` | Não existem Student login, treinos ou regra/endpoint de isolamento. |
+### TC-INT-003 — Rota privada sem sessão
 
-Os cenários de validação de cadastro de aluno e referências inválidas pertencem aos testes de domínio já existentes ou aos Steps de funcionalidade; não foram duplicados aqui.
+**Status:** `PASS` — acesso a `/students` redireciona para `/login`.
 
-## 5. Validações executadas nesta finalização
+### TC-INT-004 — Student acessa treino de outro aluno
 
-| Comando | Resultado real |
+**Status:** `PASS` — Student seed recebe a tela de registro não encontrado ao abrir o treino atribuído a outro aluno. Foi executado em contexto de navegador separado.
+
+## 4. Comandos e resultados reais
+
+| Comando | Resultado |
 |---|---|
-| `npm.cmd run build` | **PASS** — Vite build concluído; 4.600 módulos transformados. |
-| `mvn test` em `backend/` | **PASS** — 14 testes, 0 falhas, 0 erros, 0 skips. |
-| Teste E2E do fluxo principal | **NÃO EXECUTADO** — não há framework/dependência E2E e o fluxo está incompleto. |
+| `cmd.exe /d /c node_modules\\.bin\\playwright.cmd test` | **PASS — 3 testes, 0 falhas** |
+| `cmd.exe /d /c npm run build` | **PASS — TypeScript e Vite concluídos** |
+| `backend\\mvnw.cmd test` | **PASS — 62 testes, 0 falhas, 0 erros** |
 
-O primeiro `npm run build` via PowerShell foi bloqueado pela política de execução de `npm.ps1`; a mesma validação foi executada com `npm.cmd` e passou. O primeiro `mvn test` foi bloqueado pela rede do sandbox; a repetição com acesso necessário às dependências passou.
+O Chromium gerenciado pelo Playwright não estava instalado e o download expirou. A execução foi feita com o Chrome instalado localmente, detectado pela configuração. O backend foi executado contra PostgreSQL temporário isolado em outra porta; o banco existente na porta 5432 não foi alterado.
 
-## 6. Bloqueios e conclusão
+## 5. Bloqueios
 
-**Bloqueio principal:** o Step 18 não pode ser concluído como integração Front → API → Banco sem implementar funcionalidades ausentes, o que não foi feito por restrição explícita de escopo.
+Nenhum bloqueador crítico/alto para o fluxo validado. Para repetir em outra máquina, é necessário disponibilizar o backend, PostgreSQL/seed dev e um navegador compatível com Playwright ou definir `PLAYWRIGHT_EXECUTABLE_PATH`.
 
-**Resultado final do STEP-18:** `BLOCKED`
-
-O build do front e os testes unitários/controller existentes do backend estão verdes. O happy path e os cenários E2E não devem ser marcados como `PASS` até que as pré-condições acima sejam atendidas e o teste seja efetivamente executado.
+**Resultado final do STEP-18:** `CONCLUÍDO — fluxo principal e cenários críticos executados com sucesso`.
