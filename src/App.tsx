@@ -1,0 +1,45 @@
+import { Navigate, Route, Routes } from 'react-router-dom'
+import AppLayout from './layouts/AppLayout'
+import Login from './pages/Login'
+import Dashboard from './pages/Dashboard'
+import ProtectedRoute from './components/ProtectedRoute'
+import Students from './pages/Students'
+import StudentForm from './pages/StudentForm'
+import StudentDetail from './pages/StudentDetail'
+import Exercises from './pages/Exercises'
+import ExerciseFormPage from './pages/ExerciseFormPage'
+import WorkoutBuilder from './pages/WorkoutBuilder'
+import WorkoutDetailPage from './pages/WorkoutDetailPage'
+import MyWorkouts from './pages/MyWorkouts'
+import MyWorkoutDetail from './pages/MyWorkoutDetail'
+import { getSession, homePathFor } from './services/session'
+
+function HomeRedirect() {
+  const session = getSession()
+  return <Navigate to={session ? homePathFor(session.user.role) : '/login'} replace />
+}
+
+export default function App() {
+  return <Routes>
+    <Route element={<AppLayout />}>
+      <Route path="/login" element={<Login />} />
+      <Route element={<ProtectedRoute role="PERSONAL" />}>
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/students" element={<Students />} />
+        <Route path="/students/new" element={<StudentForm />} />
+        <Route path="/students/:id" element={<StudentDetail />} />
+        <Route path="/students/:id/edit" element={<StudentForm />} />
+        <Route path="/exercises" element={<Exercises />} />
+        <Route path="/exercises/new" element={<ExerciseFormPage />} />
+        <Route path="/exercises/:id/edit" element={<ExerciseFormPage />} />
+        <Route path="/workouts/new" element={<WorkoutBuilder />} />
+        <Route path="/workouts/:id" element={<WorkoutDetailPage />} />
+      </Route>
+      <Route element={<ProtectedRoute role="STUDENT" />}>
+        <Route path="/my-workouts" element={<MyWorkouts />} />
+        <Route path="/my-workouts/:id" element={<MyWorkoutDetail />} />
+      </Route>
+      <Route path="*" element={<HomeRedirect />} />
+    </Route>
+  </Routes>
+}
