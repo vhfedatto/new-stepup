@@ -1,0 +1,22 @@
+# PostgreSQL para desenvolvimento local. Lê as variáveis de backend/.env (copie de .env.example).
+#   cd backend && docker compose up -d
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: stepup-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-stepup}
+      POSTGRES_USER: ${POSTGRES_USER:-stepup}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no backend/.env}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - stepup-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  stepup-pgdata:
