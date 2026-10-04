@@ -20,7 +20,7 @@ export default function StudentList({ students, onDelete, deletingId }: StudentL
         <summary aria-label={`Ações para ${student.name}`}><DotsThree size={24} weight="bold" /></summary>
         <div className="student-menu-popover">
           <Link to={`/students/${student.id}/edit`}><PencilSimple size={17} />Editar</Link>
-          <button type="button" onClick={() => onDelete(student)} disabled={deletingId === student.id}><Trash size={17} />{deletingId === student.id ? 'Excluindo...' : 'Excluir'}</button>
+          <button type="button" onClick={() => onDelete(student)} disabled={deletingId !== null}><Trash size={17} />{deletingId === student.id ? 'Excluindo...' : 'Excluir'}</button>
         </div>
       </details>
     </article>)}

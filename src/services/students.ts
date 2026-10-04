@@ -1,4 +1,4 @@
-import { apiRequest } from './api'
+import { ApiError, apiRequest } from './api'
 
 export interface Student {
   id: number
@@ -15,7 +15,10 @@ export interface Student {
 export type StudentInput = { name: string; email: string; password?: string }
 
 export function listStudents() {
-  return apiRequest<Student[]>('/students')
+  return apiRequest<unknown>('/students').then(value => {
+    if (!Array.isArray(value)) throw new ApiError(0, 'O servidor devolveu uma lista de alunos inválida.')
+    return value as Student[]
+  })
 }
 
 export function getStudentById(id: number | string) {

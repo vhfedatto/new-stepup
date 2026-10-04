@@ -29,6 +29,7 @@ export default function Exercises() {
   }, [])
 
   async function handleDelete(exercise: Exercise) {
+    if (deletingId !== null) return
     if (!window.confirm(`Excluir o exercício ${exercise.name}? Ele sai da biblioteca, mas continua nos treinos que já o usam.`)) return
     setFeedback('')
     setDeletingId(exercise.id)
@@ -59,7 +60,7 @@ export default function Exercises() {
           <summary aria-label={`Ações para ${exercise.name}`}><DotsThree size={24} weight="bold" /></summary>
           <div className="student-menu-popover">
             <Link to={`/exercises/${exercise.id}/edit`}><PencilSimple size={17} />Editar</Link>
-            <button type="button" onClick={() => handleDelete(exercise)} disabled={deletingId === exercise.id}><Trash size={17} />{deletingId === exercise.id ? 'Excluindo...' : 'Excluir'}</button>
+            <button type="button" onClick={() => handleDelete(exercise)} disabled={deletingId !== null}><Trash size={17} />{deletingId === exercise.id ? 'Excluindo...' : 'Excluir'}</button>
           </div>
         </details>
       </article>)}

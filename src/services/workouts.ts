@@ -1,4 +1,4 @@
-import { apiFetch, apiRequest } from './api'
+import { ApiError, apiFetch, apiRequest } from './api'
 
 export interface WorkoutSummary {
   id: number
@@ -44,6 +44,13 @@ export type WorkoutInput = {
   exercises: { exerciseId: number; sets: number; repetitions: number; restSeconds?: number }[]
 }
 
+function listArray<T>(path: string) {
+  return apiRequest<unknown>(path).then(value => {
+    if (!Array.isArray(value)) throw new ApiError(0, 'O servidor devolveu uma lista de treinos inválida.')
+    return value as T[]
+  })
+}
+
 // ---------------------------------------------------------------- personal
 
 export function createWorkout(data: WorkoutInput) {
@@ -51,11 +58,11 @@ export function createWorkout(data: WorkoutInput) {
 }
 
 export function listWorkouts() {
-  return apiRequest<WorkoutSummary[]>('/workouts')
+  return listArray<WorkoutSummary>('/workouts')
 }
 
 export function listStudentWorkouts(studentId: number | string) {
-  return apiRequest<WorkoutSummary[]>(`/students/${studentId}/workouts`)
+  return listArray<WorkoutSummary>(`/students/${studentId}/workouts`)
 }
 
 export function getWorkout(id: number | string) {
@@ -63,7 +70,7 @@ export function getWorkout(id: number | string) {
 }
 
 export function listWorkoutSessions(id: number | string) {
-  return apiRequest<WorkoutSession[]>(`/workouts/${id}/sessions`)
+  return listArray<WorkoutSession>(`/workouts/${id}/sessions`)
 }
 
 export function deleteWorkout(id: number | string) {
@@ -73,7 +80,7 @@ export function deleteWorkout(id: number | string) {
 // ---------------------------------------------------------------- aluno
 
 export function listMyWorkouts() {
-  return apiRequest<WorkoutSummary[]>('/me/workouts')
+  return listArray<WorkoutSummary>('/me/workouts')
 }
 
 export function getMyWorkout(id: number | string) {

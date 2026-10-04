@@ -1,4 +1,4 @@
-import { apiRequest } from './api'
+import { ApiError, apiRequest } from './api'
 
 export interface Exercise {
   id: number
@@ -11,7 +11,10 @@ export interface Exercise {
 export type ExerciseInput = { name: string; muscleGroup?: string; description?: string }
 
 export function listExercises() {
-  return apiRequest<Exercise[]>('/exercises')
+  return apiRequest<unknown>('/exercises').then(value => {
+    if (!Array.isArray(value)) throw new ApiError(0, 'O servidor devolveu uma lista de exercícios inválida.')
+    return value as Exercise[]
+  })
 }
 
 export function getExercise(id: number | string) {
