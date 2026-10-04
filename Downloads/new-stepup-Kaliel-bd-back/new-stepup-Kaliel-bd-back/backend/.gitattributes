@@ -1,0 +1,3 @@
+# Scripts do Maven Wrapper: o mvnw (sh) quebra com CRLF em Linux/macOS; o .cmd precisa de CRLF.
+mvnw      text eol=lf
+*.cmd     text eol=crlf
