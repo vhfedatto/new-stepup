@@ -1,0 +1,177 @@
+@base = http://localhost:8080
+@token = eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJzdGVwdXAiLCJzdWIiOiIxIiwicm9sZSI6IlBFUlNPTkFMIiwiZXhwIjoxNzkxMTAzMTg5LCJpYXQiOjE3OTEwNzQzODl9.GwFmi0pCvJPXlkICRe5RvjZX1j2Gdg4B9vsu-NMQ2mE
+
+### Login do personal
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "personal@stepup.dev",
+  "password": "stepup123"
+}
+
+### STEP-17 — Criar exercício válido
+POST {{base}}/exercises
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "name": "Agachamento livre QA",
+  "muscleGroup": "Pernas",
+  "description": "Exercício de teste de qualidade"
+}
+
+### Listar exercícios
+GET {{base}}/exercises
+Authorization: Bearer {{token}}
+
+
+### Buscar exercício por ID
+GET {{base}}/exercises/ 1
+Authorization: Bearer {{token}}
+
+
+### Editar exercício
+PUT {{base}}/exercises/ 2
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "name": "Agachamento QA atualizado",
+  "muscleGroup": "Pernas",
+  "description": "Descrição atualizada durante o teste"
+}
+
+### Desativar exercício
+DELETE {{base}}/exercises/ 2
+Authorization: Bearer {{token}}
+
+
+### Listar alunos
+GET {{base}}/students
+Authorization: Bearer {{token}}
+
+
+### Criar treino válido
+POST {{base}}/workouts
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "studentId": 2,
+  "name": "Treino QA - Inferiores",
+  "exercises": [
+    {
+      "exerciseId": 1,
+      "sets": 4,
+      "repetitions": 10,
+      "restSeconds": 90
+    }
+  ]
+}
+
+
+### Criar treino sem nome
+POST {{base}}/workouts
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "studentId": 2,
+  "exercises": [
+    {
+      "exerciseId": 3,
+      "sets": 4,
+      "repetitions": 10
+    }
+  ]
+}
+
+
+
+### Criar treino com séries inválidas
+POST {{base}}/workouts
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "studentId": 3,
+  "name": "Treino com erro",
+  "exercises": [
+    {
+      "exerciseId": 1,
+      "sets": 0,
+      "repetitions": 10
+    }
+  ]
+}
+
+
+### Criar treino com repetições inválidas
+POST {{base}}/workouts
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "studentId": 3,
+  "name": "Treino com repetições inválidas",
+  "exercises": [
+    {
+      "exerciseId": 1,
+      "sets": 4,
+      "repetitions": 501
+    }
+  ]
+}
+
+
+### Treino com aluno inexistente
+POST {{base}}/workouts
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "studentId": 999999,
+  "name": "Treino com aluno inexistente",
+  "exercises": [
+    {
+      "exerciseId": 1,
+      "sets": 4,
+      "repetitions": 10
+    }
+  ]
+}
+
+### Treino com exercício inexistente
+POST {{base}}/workouts
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "studentId": 2,
+  "name": "Treino com exercício inexistente",
+  "exercises": [
+    {
+      "exerciseId": 999999,
+      "sets": 4,
+      "repetitions": 10
+    }
+  ]
+}
+
+### Buscar treino por ID
+GET {{base}}/workouts/ 1
+Authorization: Bearer {{token}}
+
+### Listar treinos
+GET {{base}}/workouts
+Authorization: Bearer {{token}}
+
+### Listar treinos de um aluno
+GET {{base}}/workouts?studentId= 3
+Authorization: Bearer {{token}}
+
+### Desativar treino
+DELETE {{base}}/workouts/1
+Authorization: Bearer {{token}}
+

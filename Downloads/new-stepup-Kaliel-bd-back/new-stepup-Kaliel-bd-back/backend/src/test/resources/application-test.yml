@@ -1,0 +1,10 @@
+# Testes de integração: o datasource vem do container (@ServiceConnection), não do .env.
+spring:
+  jpa:
+    show-sql: false
+
+stepup:
+  security:
+    jwt:
+      secret: segredo-somente-para-testes-automatizados-0123456789
+      expiration: 15m
