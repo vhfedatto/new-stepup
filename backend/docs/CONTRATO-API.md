@@ -91,17 +91,47 @@ POST /workouts
 
 | Método | Rota | Resposta |
 |---|---|---|
-| GET | `/workouts/{id}` | detalhe (inclui desativados, com `active: false`) |
+| GET | `/workouts/{id}` | detalhe (inclui arquivados, com `active: false`) |
 | GET | `/students/{id}/workouts` | resumos dos treinos ativos do aluno; aluno de outro personal ou inexistente → 404 |
-| GET | `/workouts` (opcional `?studentId=`) | resumos de todos os treinos ativos do personal |
-| DELETE | `/workouts/{id}` | 204 (desativa; conclusões ficam) |
+| GET | `/workouts` (opcional `?studentId=`, `?status=active` padrão \| `archived`) | resumos dos treinos ativos (padrão) ou arquivados do personal; outro `status` → 400 |
+| PUT | `/workouts/{id}` | **v0.1.7** — edita; ver "Edição" abaixo. 200 → detalhe |
+| POST | `/workouts/{id}/archive` | **v0.1.7** — 204; arquiva (idempotente) |
+| POST | `/workouts/{id}/restore` | **v0.1.7** — 200 → detalhe; aluno desativado → 409 |
+| DELETE | `/workouts/{id}/permanent` | **v0.1.7** — 204; exclusão física **só sem conclusões** (senão 409) |
+| DELETE | `/workouts/{id}` | 204; **mesmo que `/archive`** (contrato original mantido por compatibilidade) |
 | GET | `/workouts/{id}/sessions` | conclusões do treino, mais recentes primeiro: `[{ "id", "workoutId", "completedAt" }]` |
+
+Todas as rotas acima: treino de outro personal → 404; token de aluno → 403; sem token → 401.
 
 Resumo: `{ "id", "name", "active", "studentId", "studentName", "createdAt", "completionCount", "lastCompletedAt" }`
 (sem exercícios; use o detalhe). `completionCount` = quantas vezes o aluno concluiu; `lastCompletedAt` = última
 conclusão ou `null`. Serve para o acompanhamento do personal (STEP-21: "último treino concluído") e também
 aparece em `GET /me/workouts` para o aluno.
-Não há edição de treino no MVP.
+### Ciclo de vida do treino (v0.1.7)
+
+- **Ativo** (`active: true`): o aluno vê e conclui.
+- **Arquivado** (`active: false`): o aluno deixa de ver e de concluir (`/me/workouts` → some; detalhe → 404;
+  conclusão → 404). O personal consulta o detalhe, as conclusões e lista em `GET /workouts?status=archived`.
+  Reversível com `POST /workouts/{id}/restore` (exige aluno ativo). Não há migration: é o mesmo `active` de antes.
+- **Excluído**: `DELETE /workouts/{id}/permanent` remove treino e itens **apenas se não houver nenhuma conclusão**.
+  Com conclusões → **409** e nada muda (arquive). `workout_sessions` tem `ON DELETE RESTRICT` como segunda barreira.
+
+### Edição (`PUT /workouts/{id}`, v0.1.7)
+```http
+PUT /workouts/12
+{ "name": "Treino A - Inferiores",
+  "exercises": [ { "exerciseId": 5, "sets": 4, "repetitions": 8, "restSeconds": 90 },
+                 { "exerciseId": 3, "sets": 3, "repetitions": 12 } ] }
+```
+- Mesmas validações do POST (400 com `fieldErrors`). **Sem `studentId`**: o aluno do treino não muda.
+- `exercises` substitui a lista inteira; a ordem do array é a nova ordem.
+- Exercício novo precisa estar ativo e ser do personal (senão 404). Exercício que **já estava** no treino pode
+  continuar mesmo desativado na biblioteca.
+- **Treino com conclusão registrada:** só o `name` pode mudar; se os itens vierem diferentes dos atuais
+  (exercício, ordem, séries, repetições ou descanso) → **409** e nada muda. Motivo: `workout_sessions` referencia
+  o treino sem guardar a estrutura; mudar a estrutura mudaria o significado do histórico. Para outra estrutura,
+  crie um treino novo (o front oferece "Criar cópia").
+- Funciona em treino ativo ou arquivado.
 
 ## Aluno (`role = STUDENT`)
 

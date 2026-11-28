@@ -10,8 +10,10 @@
 INSERT INTO users (name, email, password_hash, role)
 VALUES ('Personal Demo', 'personal@stepup.dev', '$2a$10$bq4Iv42DWkCnmkKxGefSBe4Wz.H1TGlQVClxaCMwK5597GDcgMrdK', 'PERSONAL'),
        ('Outro Personal', 'outro@stepup.dev', '$2a$10$bq4Iv42DWkCnmkKxGefSBe4Wz.H1TGlQVClxaCMwK5597GDcgMrdK', 'PERSONAL'),
-       ('Aluno Demo', 'aluno@stepup.dev', '$2a$10$bq4Iv42DWkCnmkKxGefSBe4Wz.H1TGlQVClxaCMwK5597GDcgMrdK', 'STUDENT')
+       ('Ana Beatriz Martins', 'aluno@stepup.dev', '$2a$10$bq4Iv42DWkCnmkKxGefSBe4Wz.H1TGlQVClxaCMwK5597GDcgMrdK', 'STUDENT')
 -- Reexecução: só reativa/restaura a senha das PRÓPRIAS contas demo (mesmo e-mail e mesmo papel).
+-- O nome NÃO é sobrescrito em bancos existentes (bancos antigos mantêm "Aluno Demo"; para trocar,
+-- use o script opcional scripts/prepare-demo-students.mjs --rename-seed-student).
 ON CONFLICT (email) DO UPDATE
     SET password_hash = EXCLUDED.password_hash, active = TRUE
     WHERE users.role = EXCLUDED.role;

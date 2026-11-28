@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test:e2e": "playwright test",
-    "seed:exercises": "node scripts/seed-exercises.mjs"
+    "seed:exercises": "node scripts/seed-exercises.mjs",
+    "demo:students": "node scripts/prepare-demo-students.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

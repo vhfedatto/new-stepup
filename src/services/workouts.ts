@@ -57,8 +57,11 @@ export function createWorkout(data: WorkoutInput) {
   return apiRequest<WorkoutDetail>('/workouts', { method: 'POST', body: data })
 }
 
-export function listWorkouts() {
-  return listArray<WorkoutSummary>('/workouts')
+export type WorkoutStatus = 'active' | 'archived'
+
+/** GET /workouts (ativos, contrato original) ou GET /workouts?status=archived. */
+export function listWorkouts(status: WorkoutStatus = 'active') {
+  return listArray<WorkoutSummary>(status === 'archived' ? '/workouts?status=archived' : '/workouts')
 }
 
 export function listStudentWorkouts(studentId: number | string) {
@@ -73,8 +76,25 @@ export function listWorkoutSessions(id: number | string) {
   return listArray<WorkoutSession>(`/workouts/${id}/sessions`)
 }
 
-export function deleteWorkout(id: number | string) {
-  return apiRequest<void>(`/workouts/${id}`, { method: 'DELETE' })
+/** Edição (v0.1.7). O aluno não muda. Treino já concluído: só o nome (a API responde 409 se a estrutura mudar). */
+export type WorkoutUpdateInput = Omit<WorkoutInput, 'studentId'>
+
+export function updateWorkout(id: number | string, data: WorkoutUpdateInput) {
+  return apiRequest<WorkoutDetail>(`/workouts/${id}`, { method: 'PUT', body: data })
+}
+
+/** ARQUIVAR: some para o aluno; o personal consulta; conclusões preservadas. Reversível. */
+export function archiveWorkout(id: number | string) {
+  return apiRequest<void>(`/workouts/${id}/archive`, { method: 'POST' })
+}
+
+export function restoreWorkout(id: number | string) {
+  return apiRequest<WorkoutDetail>(`/workouts/${id}/restore`, { method: 'POST' })
+}
+
+/** EXCLUIR de verdade: só para treino sem conclusões (a API responde 409 se houver histórico). */
+export function deleteWorkoutPermanently(id: number | string) {
+  return apiRequest<void>(`/workouts/${id}/permanent`, { method: 'DELETE' })
 }
 
 export type StudentWorkoutStats = { count: number; completions: number; lastCompletedAt: string | null }

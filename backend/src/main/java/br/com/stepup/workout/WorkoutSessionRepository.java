@@ -16,6 +16,9 @@ public interface WorkoutSessionRepository extends JpaRepository<WorkoutSession, 
     /** Usa o índice ix_workout_sessions_workout_completed. Chamar só depois de validar o dono do treino. */
     List<WorkoutSession> findAllByWorkoutIdOrderByCompletedAtDesc(Long workoutId);
 
+    /** Regras de edição estrutural e exclusão física: treino com conclusão é histórico. */
+    long countByWorkoutId(Long workoutId);
+
     /**
      * Grava a conclusão só se a chave ainda não foi usada neste treino. Seguro sob concorrência:
      * duas transações com a mesma chave esperam uma pela outra na UNIQUE (workout_id, request_id)

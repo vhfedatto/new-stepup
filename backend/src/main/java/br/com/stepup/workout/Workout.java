@@ -11,7 +11,11 @@ import java.util.List;
 
 /**
  * Treino montado por um personal para UM aluno dele. Os itens são parte do agregado
- * (salvos em cascata junto com o treino). Excluir = desativar: conclusões ficam preservadas.
+ * (salvos em cascata junto com o treino).
+ *
+ * Ciclo de vida (v0.1.7): {@code active = false} significa ARQUIVADO — o aluno deixa de ver e de
+ * concluir, o personal continua consultando e as conclusões ficam. Exclusão física só existe para
+ * treino sem nenhuma conclusão (ver WorkoutService#deletePermanently).
  */
 @Entity
 @Table(name = "workouts")
@@ -57,8 +61,25 @@ public class Workout {
         exercises.add(new WorkoutExercise(this, exercise, exercises.size() + 1, sets, repetitions, restSeconds));
     }
 
+    /** Arquiva (antigo "desativar"): some para o aluno; histórico preservado. */
     public void deactivate() {
         this.active = false;
+    }
+
+    public void restore() {
+        this.active = true;
+    }
+
+    public void rename(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Remove todos os itens (orphanRemoval apaga no flush). Quem chama precisa dar flush ANTES de
+     * adicionar os novos: a posição é única por treino e o Hibernate insere antes de apagar.
+     */
+    public void clearExercises() {
+        exercises.clear();
     }
 
     @PrePersist
