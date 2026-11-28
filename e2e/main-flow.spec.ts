@@ -65,7 +65,7 @@ test.describe('STEP-18 — fluxo principal Front → API → Banco', () => {
     await logout(page)
     await login(page, studentEmail, STUDENT_PASSWORD)
     await expect(page).toHaveURL(/\/my-workouts$/)
-    await page.locator('a.home-student-row').filter({ hasText: workoutName }).click()
+    await page.locator('a.workout-card').filter({ hasText: workoutName }).click()
     await expect(page).toHaveURL(/\/my-workouts\/\d+$/)
     await expect(page.getByRole('heading', { name: workoutName })).toBeVisible()
     await page.getByRole('button', { name: 'Concluir treino' }).click()

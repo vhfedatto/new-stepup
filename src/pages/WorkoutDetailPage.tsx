@@ -3,12 +3,12 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import BackLink, { useBackTarget } from '../components/BackLink'
 import FeedbackBanner, { useRouteFeedback } from '../components/FeedbackBanner'
-import PageHeader from '../components/PageHeader'
+import StudentAvatar from '../components/StudentAvatar'
 import SectionHeader from '../components/SectionHeader'
 import WorkoutExerciseList from '../components/WorkoutExerciseList'
 import { errorMessage } from '../services/api'
 import { deleteWorkout, getWorkout, listWorkoutSessions, WorkoutDetail, WorkoutSession } from '../services/workouts'
-import { formatDateTime } from '../utils/format'
+import { formatDate, formatDateTime, plural } from '../utils/format'
 
 /** Treino na visão do personal: exercícios + histórico de conclusões do aluno (STEP-21). */
 export default function WorkoutDetailPage() {
@@ -21,6 +21,7 @@ export default function WorkoutDetailPage() {
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useRouteFeedback()
   const [deleting, setDeleting] = useState(false)
+  const [showAllSessions, setShowAllSessions] = useState(false)
 
   useEffect(() => {
     if (!id) return
@@ -49,28 +50,47 @@ export default function WorkoutDetailPage() {
   if (loading) return <section className="page-section"><div className="state-message"><p>Carregando treino...</p></div></section>
   if (error || !workout) return <section className="page-section"><BackLink {...back} /><div className="state-message error-state" role="alert"><p>{error || 'Treino não encontrado.'}</p></div></section>
 
+  const visibleSessions = showAllSessions ? sessions : sessions.slice(0, 5)
+
   return <section className="page-section">
     <BackLink {...back} />
-    <PageHeader title={workout.name} action={workout.active && <button className="button secondary danger-text" type="button" onClick={handleDeactivate} disabled={deleting}>{deleting ? 'Desativando...' : 'Desativar treino'}</button>} />
     <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
-    <p className="page-subtitle">
-      Aluno: <Link className="inline-link" to={`/students/${workout.studentId}`}>{workout.studentName}</Link> · criado em {formatDateTime(workout.createdAt)}
-      {!workout.active && <span className="status-pill">Desativado</span>}
-      {workout.active && <span className={`chip${sessions.length ? ' chip-done' : ''}`}>{sessions.length ? `${sessions.length}x concluído` : 'Pendente'}</span>}
-    </p>
+    <header className="workout-hero">
+      <h1>{workout.name}</h1>
+      <div className="workout-hero-student">
+        <StudentAvatar name={workout.studentName} />
+        <span className="student-copy">
+          <Link className="inline-link" to={`/students/${workout.studentId}`}>{workout.studentName}</Link>
+          <small>Atribuído em {formatDate(workout.createdAt)}</small>
+        </span>
+      </div>
+      <div className="workout-hero-meta">
+        <span className="chip">{plural(workout.exercises.length, 'exercício')}</span>
+        {!workout.active && <span className="status-pill">Desativado</span>}
+        {workout.active && <span className={`chip${sessions.length ? ' chip-done' : ''}`}>{sessions.length ? `${sessions.length}x concluído` : 'Pendente'}</span>}
+      </div>
+    </header>
+
+    <section className="home-section">
+      <SectionHeader title={`Conclusões (${sessions.length})`} />
+      {sessions.length === 0
+        ? <div className="home-student-list"><p className="inline-state">O aluno ainda não concluiu este treino.</p></div>
+        : <>
+            <ul className="session-list">
+              {visibleSessions.map(session => <li key={session.id}><CheckCircle size={18} weight="fill" />Concluído em {formatDateTime(session.completedAt)}</li>)}
+            </ul>
+            {sessions.length > 5 && <button className="button secondary session-more" type="button" onClick={() => setShowAllSessions(value => !value)}>{showAllSessions ? 'Mostrar menos' : `Ver todas (${sessions.length})`}</button>}
+          </>}
+    </section>
 
     <section className="home-section">
       <SectionHeader title={`Exercícios (${workout.exercises.length})`} />
       <WorkoutExerciseList items={workout.exercises} />
     </section>
 
-    <section className="home-section">
-      <SectionHeader title={`Conclusões (${sessions.length})`} />
-      {sessions.length === 0
-        ? <div className="home-student-list"><p className="inline-state">O aluno ainda não concluiu este treino.</p></div>
-        : <ul className="session-list">
-            {sessions.map(session => <li key={session.id}><CheckCircle size={18} weight="duotone" />Concluído em {formatDateTime(session.completedAt)}</li>)}
-          </ul>}
-    </section>
+    {workout.active && <section className="danger-zone">
+      <p>Desativar remove o treino da lista do aluno. O histórico de conclusões continua disponível.</p>
+      <button className="button secondary danger-text" type="button" onClick={handleDeactivate} disabled={deleting}>{deleting ? 'Desativando...' : 'Desativar treino'}</button>
+    </section>}
   </section>
 }

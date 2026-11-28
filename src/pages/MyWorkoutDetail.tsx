@@ -1,8 +1,7 @@
-import { CheckCircle } from '@phosphor-icons/react'
+import { Barbell, CheckCircle } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import BackLink from '../components/BackLink'
-import PageHeader from '../components/PageHeader'
 import SectionHeader from '../components/SectionHeader'
 import WorkoutExerciseList from '../components/WorkoutExerciseList'
 import { errorMessage } from '../services/api'
@@ -63,27 +62,29 @@ export default function MyWorkoutDetail() {
 
   return <section className="page-section">
     {back}
-    <PageHeader title={workout.name} />
-    <p className="page-subtitle">
-      {plural(workout.exercises.length, 'exercício')} · siga a ordem
-      {summary && <span className={`chip${summary.completionCount > 0 ? ' chip-done' : ''}`}>{summary.completionCount > 0 ? completionLabel(summary.completionCount, summary.lastCompletedAt) : 'Ainda não concluído'}</span>}
-    </p>
+    <header className="workout-hero">
+      <h1>{workout.name}</h1>
+      <div className="workout-hero-meta">
+        <span className="chip"><Barbell size={14} weight="bold" aria-hidden="true" />{plural(workout.exercises.length, 'exercício')}</span>
+        {summary && <span className={`chip${summary.completionCount > 0 ? ' chip-done' : ''}`}>{summary.completionCount > 0 ? completionLabel(summary.completionCount, summary.lastCompletedAt) : 'Ainda não concluído'}</span>}
+      </div>
+    </header>
 
     <section className="home-section">
-      <SectionHeader title="Exercícios" />
+      <SectionHeader title="Siga a ordem" />
       <WorkoutExerciseList items={workout.exercises} />
     </section>
 
     <section className="complete-panel" aria-live="polite">
       {completed
         ? <div className="success-card" role="status">
-            <CheckCircle size={28} weight="duotone" />
+            <CheckCircle size={28} weight="fill" />
             <div><strong>Treino concluído!</strong><p>Registrado em {formatDateTime(completed.completedAt)}. Seu personal já pode ver.</p></div>
           </div>
         : <>
             {completeError && <p className="form-error" role="alert">{completeError}</p>}
-            <button className="button complete-button" type="button" onClick={handleComplete} disabled={completing}>
-              <CheckCircle size={20} weight="bold" />{completing ? 'Registrando...' : completeError ? 'Tentar novamente' : 'Concluir treino'}
+            <button className="button complete-button" type="button" onClick={handleComplete} disabled={completing} aria-busy={completing}>
+              {completing ? <span className="spinner" aria-hidden="true" /> : <CheckCircle size={20} weight="bold" />}{completing ? 'Registrando...' : completeError ? 'Tentar novamente' : 'Concluir treino'}
             </button>
           </>}
       {completed && <Link className="button secondary" to="/my-workouts">Voltar para meus treinos</Link>}

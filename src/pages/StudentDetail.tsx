@@ -63,7 +63,7 @@ export default function StudentDetail() {
       <SectionHeader title="Treinos" />
       {workouts.length === 0
         ? <div className="home-student-list"><p className="inline-state">Nenhum treino atribuído ainda. O treino criado aparece aqui com o acompanhamento das conclusões.</p></div>
-        : <WorkoutSummaryList workouts={workouts} linkTo={w => `/workouts/${w.id}`} linkState={fromHere} />}
+        : <WorkoutSummaryList workouts={workouts} linkTo={w => `/workouts/${w.id}`} linkState={fromHere} showStatus />}
     </section>
   </section>
 }

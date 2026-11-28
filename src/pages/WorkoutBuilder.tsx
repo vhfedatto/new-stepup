@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowUp, Plus, Trash } from '@phosphor-icons/react'
-import { FormEvent, useEffect, useState } from 'react'
+import { ArrowCounterClockwise, ArrowDown, ArrowUp, Barbell, Plus, Trash } from '@phosphor-icons/react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import BackLink, { BackState, useBackTarget } from '../components/BackLink'
 import FeedbackBanner, { useRouteFeedback } from '../components/FeedbackBanner'
@@ -7,9 +7,12 @@ import { errorMessage } from '../services/api'
 import { Exercise, listExercises } from '../services/exercises'
 import { listStudents, Student } from '../services/students'
 import { createWorkout } from '../services/workouts'
+import { plural } from '../utils/format'
 
 type Item = { key: number; exerciseId: number; sets: string; repetitions: string; restSeconds: string }
-type ItemErrors = Partial<Record<'sets' | 'repetitions' | 'restSeconds', string>>
+type ItemField = 'sets' | 'repetitions' | 'restSeconds'
+type ItemErrors = Partial<Record<ItemField, string>>
+type Errors = { studentId?: string; name?: string; items?: string; byItem: Record<number, ItemErrors> }
 
 let nextKey = 1
 
@@ -18,6 +21,12 @@ function intIn(value: string, min: number, max: number) {
   const n = Number(value)
   return n >= min && n <= max
 }
+
+const ITEM_FIELDS: { field: ItemField; label: string; id: string; placeholder?: string }[] = [
+  { field: 'sets', label: 'Séries', id: 'sets' },
+  { field: 'repetitions', label: 'Repetições', id: 'reps' },
+  { field: 'restSeconds', label: 'Descanso (s)', id: 'rest', placeholder: 'Livre' },
+]
 
 /** Monta um treino e atribui a um aluno (STEPs 14 e 15). A ordem da lista é a ordem de execução. */
 export default function WorkoutBuilder() {
@@ -36,9 +45,13 @@ export default function WorkoutBuilder() {
   const [name, setName] = useState('')
   const [items, setItems] = useState<Item[]>([])
   const [toAdd, setToAdd] = useState('')
-  const [errors, setErrors] = useState<{ studentId?: string; name?: string; items?: string; byItem: Record<number, ItemErrors> }>({ byItem: {} })
+  const [errors, setErrors] = useState<Errors>({ byItem: {} })
+  const [removed, setRemoved] = useState<{ item: Item; index: number } | null>(null)
   const [submitError, setSubmitError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const formRef = useRef<HTMLFormElement>(null)
+  const listRef = useRef<HTMLOListElement>(null)
+  const lastAdded = useRef<number | null>(null)
 
   useEffect(() => {
     let active = true
@@ -56,15 +69,26 @@ export default function WorkoutBuilder() {
     return () => { active = false }
   }, [])
 
+  // Exercício recém-adicionado: rola até ele para o personal ajustar séries e repetições.
+  useEffect(() => {
+    if (lastAdded.current === null) return
+    listRef.current?.querySelector(`[data-key="${lastAdded.current}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    lastAdded.current = null
+  }, [items])
+
   const exerciseById = new Map(exercises.map(e => [e.id, e]))
+  const dirty = Boolean(name.trim() || items.length)
 
   function addItem() {
     if (!toAdd) return
-    setItems(current => [...current, { key: nextKey++, exerciseId: Number(toAdd), sets: '3', repetitions: '12', restSeconds: '60' }])
+    const key = nextKey++
+    lastAdded.current = key
+    setItems(current => [...current, { key, exerciseId: Number(toAdd), sets: '3', repetitions: '12', restSeconds: '60' }])
     setErrors(current => ({ ...current, items: undefined }))
+    setRemoved(null)
   }
 
-  function updateItem(key: number, field: keyof ItemErrors, value: string) {
+  function updateItem(key: number, field: ItemField, value: string) {
     setItems(current => current.map(item => item.key === key ? { ...item, [field]: value } : item))
     setErrors(current => ({ ...current, byItem: { ...current.byItem, [key]: { ...current.byItem[key], [field]: undefined } } }))
   }
@@ -79,12 +103,27 @@ export default function WorkoutBuilder() {
     })
   }
 
-  function remove(key: number) {
-    setItems(current => current.filter(item => item.key !== key))
+  // Remoção sem confirmação, mas com "Desfazer": evita perda acidental sem interromper o fluxo.
+  function remove(index: number) {
+    const item = items[index]
+    if (!item) return
+    setItems(items.filter((_, i) => i !== index))
+    setRemoved({ item, index })
+  }
+
+  function undoRemove() {
+    if (!removed) return
+    setItems(current => [...current.slice(0, removed.index), removed.item, ...current.slice(removed.index)])
+    setRemoved(null)
+  }
+
+  function cancel() {
+    if (dirty && !window.confirm('Descartar este treino? Os dados preenchidos serão perdidos.')) return
+    navigate(back.to)
   }
 
   function validate() {
-    const next: typeof errors = { byItem: {} }
+    const next: Errors = { byItem: {} }
     if (!studentId) next.studentId = 'Escolha o aluno que vai receber o treino.'
     if (!name.trim()) next.name = 'Dê um nome ao treino.'
     else if (name.trim().length > 120) next.name = 'Máximo de 120 caracteres.'
@@ -98,7 +137,10 @@ export default function WorkoutBuilder() {
       if (Object.keys(e).length) next.byItem[item.key] = e
     }
     setErrors(next)
-    return !next.studentId && !next.name && !next.items && Object.keys(next.byItem).length === 0
+    const valid = !next.studentId && !next.name && !next.items && Object.keys(next.byItem).length === 0
+    // Leva o foco ao primeiro campo com erro (no celular, ele pode estar fora da tela).
+    if (!valid) requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+    return valid
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -123,7 +165,9 @@ export default function WorkoutBuilder() {
         : { from: back.to, fromLabel: back.label }
       navigate(`/workouts/${created.id}`, { state: { feedback: `Treino atribuído a ${created.studentName}.`, ...origin } })
     } catch (err) {
+      // Erro recuperável: tudo o que foi preenchido continua no formulário.
       setSubmitError(errorMessage(err, 'Não foi possível salvar o treino. Tente novamente.'))
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     } finally {
       setSubmitting(false)
     }
@@ -131,65 +175,92 @@ export default function WorkoutBuilder() {
 
   const selectedStudent = students.find(s => String(s.id) === studentId)
   const builderPath = `/workouts/new${studentId ? `?studentId=${studentId}` : ''}`
+  const hasFieldErrors = Boolean(errors.studentId || errors.name || errors.items || Object.keys(errors.byItem).some(key => Object.values(errors.byItem[Number(key)]).some(Boolean)))
 
   if (loading) return <div className="form-page wide"><section className="form-card"><div className="state-message">Carregando...</div></section></div>
   if (loadError) return <div className="form-page wide"><BackLink {...back} /><section className="form-card"><div className="state-message error-state" role="alert">{loadError}</div></section></div>
   if (students.length === 0) return <div className="form-page wide"><BackLink {...back} /><section className="form-card"><div className="state-message"><h2>Nenhum aluno cadastrado</h2><p>Cadastre um aluno antes de criar um treino.</p><Link className="button" to="/students/new"><Plus size={19} weight="bold" />Cadastrar aluno</Link></div></section></div>
 
-  return <div className="form-page wide"><BackLink {...back} /><section className="form-card">
-    <div className="form-heading"><p className="eyebrow">Treinos</p><h1>Criar treino</h1>{selectedStudent && <p className="form-subtitle">Para {selectedStudent.name}</p>}</div>
+  return <div className="form-page wide builder-page">
+    <BackLink {...back} />
+    <header className="builder-header">
+      <h1>Criar treino</h1>
+      {selectedStudent && <p className="form-subtitle">Para {selectedStudent.name}</p>}
+    </header>
     <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
     {submitError && <p className="form-error" role="alert">{submitError}</p>}
-    <form onSubmit={handleSubmit} noValidate>
-      <label htmlFor="workout-student">Aluno</label>
-      <select id="workout-student" value={studentId} onChange={e => { setStudentId(e.target.value); setErrors(c => ({ ...c, studentId: undefined })) }} aria-invalid={Boolean(errors.studentId)} disabled={submitting}>
-        <option value="">Selecione um aluno</option>
-        {students.map(s => <option key={s.id} value={s.id}>{s.name} ({s.email})</option>)}
-      </select>
-      {errors.studentId && <span className="field-error">{errors.studentId}</span>}
+    {!submitError && hasFieldErrors && <p className="form-error" role="alert">Revise os campos destacados.</p>}
 
-      <label htmlFor="workout-name">Nome do treino</label>
-      <input id="workout-name" value={name} placeholder="Ex.: Treino A - Inferiores" onChange={e => { setName(e.target.value); setErrors(c => ({ ...c, name: undefined })) }} aria-invalid={Boolean(errors.name)} disabled={submitting} />
-      {errors.name && <span className="field-error">{errors.name}</span>}
+    <form ref={formRef} className="builder-form" onSubmit={handleSubmit} noValidate>
+      <section className="builder-block">
+        <label htmlFor="workout-student">Aluno</label>
+        <select id="workout-student" value={studentId} onChange={e => { setStudentId(e.target.value); setErrors(c => ({ ...c, studentId: undefined })) }} aria-invalid={Boolean(errors.studentId)} disabled={submitting}>
+          <option value="">Selecione um aluno</option>
+          {students.map(s => <option key={s.id} value={s.id}>{s.name} ({s.email})</option>)}
+        </select>
+        {errors.studentId && <span className="field-error">{errors.studentId}</span>}
 
-      <label htmlFor="workout-add">Exercícios</label>
-      {exercises.length === 0
-        ? <p className="field-hint">Sua biblioteca está vazia. <Link className="inline-link" to="/exercises/new" state={{ from: builderPath, fromLabel: 'Criar treino' }}>Cadastre um exercício</Link> e volte para cá.</p>
-        : <div className="add-row">
-            <select id="workout-add" value={toAdd} onChange={e => setToAdd(e.target.value)} disabled={submitting}>
-              {exercises.map(e => <option key={e.id} value={e.id}>{e.name}{e.muscleGroup ? ` — ${e.muscleGroup}` : ''}</option>)}
-            </select>
-            <button className="button secondary" type="button" onClick={addItem} disabled={submitting}><Plus size={18} />Adicionar</button>
-          </div>}
-      {errors.items && <span className="field-error">{errors.items}</span>}
+        <label htmlFor="workout-name">Nome do treino</label>
+        <input id="workout-name" value={name} maxLength={160} placeholder="Ex.: Treino A - Inferiores" onChange={e => { setName(e.target.value); setErrors(c => ({ ...c, name: undefined })) }} aria-invalid={Boolean(errors.name)} disabled={submitting} />
+        {errors.name && <span className="field-error">{errors.name}</span>}
+      </section>
 
-      {items.length > 0 && <ol className="builder-list">
-        {items.map((item, index) => {
-          const exercise = exerciseById.get(item.exerciseId)
-          const itemErrors = errors.byItem[item.key] ?? {}
-          return <li className="builder-item" key={item.key}>
-            <div className="builder-item-head">
-              <span className="position-badge">{index + 1}</span>
-              <div className="student-copy"><strong>{exercise?.name ?? 'Exercício'}</strong><small>{exercise?.muscleGroup ?? 'Sem grupo muscular'}</small></div>
-              <div className="builder-item-actions">
-                <button className="icon-button" type="button" aria-label={`Subir ${exercise?.name}`} onClick={() => move(index, -1)} disabled={index === 0 || submitting}><ArrowUp size={18} /></button>
-                <button className="icon-button" type="button" aria-label={`Descer ${exercise?.name}`} onClick={() => move(index, 1)} disabled={index === items.length - 1 || submitting}><ArrowDown size={18} /></button>
-                <button className="icon-button danger" type="button" aria-label={`Remover ${exercise?.name}`} onClick={() => remove(item.key)} disabled={submitting}><Trash size={18} /></button>
-              </div>
-            </div>
-            <div className="builder-fields">
-              <div><label htmlFor={`sets-${item.key}`}>Séries</label><input id={`sets-${item.key}`} inputMode="numeric" value={item.sets} onChange={e => updateItem(item.key, 'sets', e.target.value)} aria-invalid={Boolean(itemErrors.sets)} disabled={submitting} />{itemErrors.sets && <span className="field-error">{itemErrors.sets}</span>}</div>
-              <div><label htmlFor={`reps-${item.key}`}>Repetições</label><input id={`reps-${item.key}`} inputMode="numeric" value={item.repetitions} onChange={e => updateItem(item.key, 'repetitions', e.target.value)} aria-invalid={Boolean(itemErrors.repetitions)} disabled={submitting} />{itemErrors.repetitions && <span className="field-error">{itemErrors.repetitions}</span>}</div>
-              <div><label htmlFor={`rest-${item.key}`}>Descanso (s)</label><input id={`rest-${item.key}`} inputMode="numeric" placeholder="Opcional" value={item.restSeconds} onChange={e => updateItem(item.key, 'restSeconds', e.target.value)} aria-invalid={Boolean(itemErrors.restSeconds)} disabled={submitting} />{itemErrors.restSeconds && <span className="field-error">{itemErrors.restSeconds}</span>}</div>
-            </div>
-          </li>
-        })}
-      </ol>}
+      <section className="builder-block">
+        <div className="builder-block-head">
+          <label htmlFor="workout-add">Exercícios</label>
+          {items.length > 0 && <span className="chip chip-done">{items.length}</span>}
+        </div>
+        {exercises.length === 0
+          ? <p className="field-hint">Sua biblioteca está vazia. <Link className="inline-link" to="/exercises/new" state={{ from: builderPath, fromLabel: 'Criar treino' }}>Cadastre um exercício</Link> e volte para cá.</p>
+          : <div className="add-row">
+              <select id="workout-add" value={toAdd} onChange={e => setToAdd(e.target.value)} disabled={submitting}>
+                {exercises.map(e => <option key={e.id} value={e.id}>{e.name}{e.muscleGroup ? ` — ${e.muscleGroup}` : ''}</option>)}
+              </select>
+              <button className="button" type="button" onClick={addItem} disabled={submitting}><Plus size={18} weight="bold" />Adicionar</button>
+            </div>}
+        {errors.items && <span className="field-error">{errors.items}</span>}
 
-      <div className="form-actions">
-        <button className="button secondary" type="button" onClick={() => navigate(back.to)} disabled={submitting}>Cancelar</button>
-        <button className="button" type="submit" disabled={submitting}>{submitting ? 'Salvando...' : 'Salvar e atribuir'}</button>
+        {removed && <div className="undo-bar" role="status">
+          <span><strong>{exerciseById.get(removed.item.exerciseId)?.name ?? 'Exercício'}</strong> removido</span>
+          <button type="button" onClick={undoRemove}><ArrowCounterClockwise size={16} weight="bold" />Desfazer</button>
+        </div>}
+
+        {items.length === 0
+          ? <div className="builder-empty"><Barbell size={22} weight="duotone" aria-hidden="true" /><p>Escolha um exercício e toque em <strong>Adicionar</strong>. A ordem da lista é a ordem de execução.</p></div>
+          : <ol className="builder-list" ref={listRef}>
+              {items.map((item, index) => {
+                const exercise = exerciseById.get(item.exerciseId)
+                const itemErrors = errors.byItem[item.key] ?? {}
+                const label = exercise?.name ?? 'exercício'
+                return <li className={`builder-item${Object.values(itemErrors).some(Boolean) ? ' has-error' : ''}`} key={item.key} data-key={item.key}>
+                  <div className="builder-item-head">
+                    <span className="position-badge">{index + 1}</span>
+                    <div className="student-copy"><strong>{exercise?.name ?? 'Exercício'}</strong><small>{exercise?.muscleGroup ?? 'Sem grupo muscular'}</small></div>
+                    <div className="builder-item-actions">
+                      <button className="icon-button" type="button" aria-label={`Subir ${label}`} onClick={() => move(index, -1)} disabled={index === 0 || submitting}><ArrowUp size={18} /></button>
+                      <button className="icon-button" type="button" aria-label={`Descer ${label}`} onClick={() => move(index, 1)} disabled={index === items.length - 1 || submitting}><ArrowDown size={18} /></button>
+                      <button className="icon-button danger" type="button" aria-label={`Remover ${label}`} onClick={() => remove(index)} disabled={submitting}><Trash size={18} /></button>
+                    </div>
+                  </div>
+                  <div className="builder-fields">
+                    {ITEM_FIELDS.map(({ field, label: fieldLabel, id, placeholder }) => <div key={field}>
+                      <label htmlFor={`${id}-${item.key}`}>{fieldLabel}</label>
+                      <input id={`${id}-${item.key}`} inputMode="numeric" placeholder={placeholder} value={item[field]} onFocus={e => e.target.select()} onChange={e => updateItem(item.key, field, e.target.value)} aria-invalid={Boolean(itemErrors[field])} disabled={submitting} />
+                      {itemErrors[field] && <span className="field-error">{itemErrors[field]}</span>}
+                    </div>)}
+                  </div>
+                </li>
+              })}
+            </ol>}
+      </section>
+
+      <div className="builder-savebar">
+        <span className="builder-savebar-count">{plural(items.length, 'exercício')}</span>
+        <div className="builder-savebar-actions">
+          <button className="button secondary" type="button" onClick={cancel} disabled={submitting}>Cancelar</button>
+          <button className="button" type="submit" disabled={submitting} aria-busy={submitting}>{submitting && <span className="spinner" aria-hidden="true" />}{submitting ? 'Salvando...' : 'Salvar e atribuir'}</button>
+        </div>
       </div>
     </form>
-  </section></div>
+  </div>
 }

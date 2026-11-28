@@ -54,7 +54,7 @@ export default function Workouts() {
       </div>
       {visible.length === 0
         ? <div className="home-student-list"><p className="inline-state">{filter === 'pending' ? 'Todos os treinos já foram concluídos ao menos uma vez.' : 'Nenhum treino concluído ainda.'}</p></div>
-        : <WorkoutSummaryList workouts={visible} linkTo={w => `/workouts/${w.id}`} linkState={fromHere} showStudent />}
+        : <WorkoutSummaryList workouts={visible} linkTo={w => `/workouts/${w.id}`} linkState={fromHere} showStudent showStatus />}
     </>}
   </section>
 }

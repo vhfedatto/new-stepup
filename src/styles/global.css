@@ -1890,3 +1890,548 @@ select:focus-visible {
     transition-duration: .01ms !important;
   }
 }
+
+/* ---------------------------------------------------------------- v0.1.2: experiência de treino */
+.home-student-row.with-status {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
+/* Cabeçalho das telas de treino (aluno e personal) */
+.workout-hero {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.workout-hero h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+.workout-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.workout-hero-meta .chip {
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 11px;
+  font-size: .7rem;
+}
+
+.workout-hero-student {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.workout-hero-student .student-avatar {
+  flex-basis: 36px;
+  width: 36px;
+  height: 36px;
+  font-size: .68rem;
+}
+
+.workout-hero-student .inline-link {
+  font-size: .84rem;
+}
+
+.workout-hero-student small {
+  display: block;
+  color: var(--color-muted);
+  font-size: .7rem;
+}
+
+/* Exercícios em cards: ordem, nome em destaque e dose escaneável */
+.exercise-cards {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+
+.exercise-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.exercise-card-order {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  border-radius: 11px;
+  font-size: .85rem;
+  font-weight: 700;
+}
+
+.exercise-card-body {
+  min-width: 0;
+}
+
+.exercise-card-name {
+  display: block;
+  font-size: .95rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.exercise-card-group {
+  display: block;
+  margin-top: 1px;
+  color: var(--color-muted);
+  font-size: .72rem;
+}
+
+.exercise-dose {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0 0;
+}
+
+.exercise-dose div {
+  padding: 7px 9px;
+  background: var(--color-surface-soft);
+  border-radius: var(--radius-sm);
+}
+
+.exercise-dose dt {
+  color: var(--color-muted);
+  font-size: .62rem;
+  font-weight: 500;
+  letter-spacing: .02em;
+}
+
+.exercise-dose dd {
+  margin: 1px 0 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+/* Cards de treino do aluno */
+.workout-card-list {
+  display: grid;
+  gap: 10px;
+}
+
+.workout-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 92px;
+  padding: 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.workout-card:active {
+  transform: scale(.99);
+}
+
+.workout-card-body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.workout-card-body > strong {
+  overflow: hidden;
+  font-size: .92rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workout-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  color: var(--color-muted);
+  font-size: .72rem;
+}
+
+.workout-card-preview,
+.workout-card-last {
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: .7rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workout-card-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 36px;
+  padding: 0 10px;
+  color: var(--color-primary-deep);
+  background: var(--color-primary-soft);
+  border-radius: 999px;
+  font-size: .74rem;
+  font-weight: 600;
+}
+
+.workout-card.skeleton {
+  min-height: 92px;
+  background: linear-gradient(90deg, var(--color-surface) 0%, var(--color-surface-soft) 50%, var(--color-surface) 100%);
+  background-size: 200% 100%;
+  animation: skeleton 1.2s ease-in-out infinite;
+}
+
+@keyframes skeleton {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+/* Conclusão */
+.spinner {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.success-card {
+  align-items: center;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+  animation: success-in .28s ease-out;
+}
+
+@keyframes success-in {
+  from { opacity: 0; transform: translateY(6px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.session-list li {
+  animation: none;
+}
+
+.session-more {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.danger-zone {
+  display: grid;
+  gap: 10px;
+  margin-top: 34px;
+  padding-top: 18px;
+  border-top: 1px solid var(--color-border);
+}
+
+.danger-zone p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: .72rem;
+  line-height: 1.5;
+}
+
+.danger-zone .button {
+  justify-self: start;
+}
+
+/* Workout Builder em blocos */
+.builder-header {
+  margin-bottom: 16px;
+}
+
+.builder-header h1 {
+  margin: 0;
+  font-size: 1.45rem;
+  letter-spacing: -.035em;
+}
+
+.builder-form {
+  gap: 14px;
+}
+
+.builder-block {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.builder-block > label:first-child,
+.builder-block-head label {
+  margin-top: 0;
+}
+
+.builder-block-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.builder-block-head label {
+  font-size: .9rem;
+  font-weight: 600;
+}
+
+.builder-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 16px;
+  color: var(--color-muted);
+  border: 1.5px dashed var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.builder-empty p {
+  margin: 0;
+  font-size: .74rem;
+  line-height: 1.5;
+}
+
+.builder-item {
+  background: var(--color-background);
+  transition: border-color .16s ease, background .16s ease;
+}
+
+.builder-item.has-error {
+  border-color: color-mix(in srgb, var(--color-error) 45%, transparent);
+  background: var(--color-error-soft);
+}
+
+.builder-item .position-badge {
+  border-radius: 10px;
+}
+
+.builder-item-actions .icon-button {
+  width: 40px;
+  height: 40px;
+}
+
+.builder-item-actions .icon-button:not(:disabled):hover {
+  color: var(--color-primary-dark);
+  background: var(--color-surface);
+}
+
+.builder-item-actions .icon-button.danger:not(:disabled):hover {
+  color: var(--color-error);
+  background: var(--color-error-soft);
+}
+
+.builder-fields input {
+  min-height: 44px;
+  padding: 8px 10px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.builder-fields label {
+  color: var(--color-muted);
+  font-size: .68rem;
+}
+
+input[aria-invalid="true"],
+select[aria-invalid="true"] {
+  border-color: var(--color-error);
+}
+
+.undo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 6px 6px 12px;
+  color: var(--color-surface);
+  background: var(--color-text);
+  border-radius: var(--radius-sm);
+  font-size: .74rem;
+  animation: feedback-in .2s ease-out;
+}
+
+.undo-bar strong {
+  color: var(--color-surface);
+}
+
+.undo-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  color: var(--color-primary-light);
+  background: transparent;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.undo-bar button:hover {
+  background: rgba(255, 255, 255, .08);
+}
+
+.builder-savebar {
+  position: sticky;
+  z-index: 15;
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 -20px;
+  padding: 10px 20px;
+  background: color-mix(in srgb, var(--color-background) 94%, transparent);
+  border-top: 1px solid var(--color-border);
+  backdrop-filter: blur(10px);
+}
+
+.builder-savebar-count {
+  color: var(--color-muted);
+  font-size: .72rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.builder-savebar-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.builder-savebar .button[type="submit"] {
+  min-width: 150px;
+}
+
+.button .spinner {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 380px) {
+  .builder-savebar-count {
+    display: none;
+  }
+
+  .builder-savebar-actions,
+  .builder-savebar-actions .button {
+    flex: 1;
+  }
+
+  .exercise-dose dd {
+    font-size: .9rem;
+  }
+}
+
+@media (hover: hover) {
+  .workout-card:hover {
+    border-color: color-mix(in srgb, var(--color-primary) 50%, transparent);
+    box-shadow: var(--shadow-soft);
+  }
+}
+
+@media (min-width: 600px) {
+  .builder-savebar {
+    margin: 0 -32px;
+    padding: 12px 32px;
+  }
+
+  .session-more {
+    width: auto;
+  }
+
+  .workout-hero h1,
+  .builder-header h1 {
+    font-size: 1.65rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .workout-card-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .exercise-card {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 300px);
+    align-items: center;
+  }
+
+  .exercise-card-body {
+    display: contents;
+  }
+
+  .exercise-card-name,
+  .exercise-card-group {
+    grid-column: 2;
+  }
+
+  .exercise-card-name {
+    align-self: end;
+  }
+
+  .exercise-card-group {
+    align-self: start;
+  }
+
+  .exercise-card-order {
+    grid-row: 1 / span 2;
+  }
+
+  .exercise-dose {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    margin: 0;
+  }
+}
+
+@media (min-width: 900px) {
+  .builder-savebar {
+    bottom: 0;
+    margin: 0;
+    padding: 14px 0 4px;
+    background: var(--color-background);
+  }
+
+  .workout-hero {
+    margin-bottom: 10px;
+  }
+}
+
+@media (max-width: 520px) {
+  .builder-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .builder-fields > div:last-child {
+    grid-column: auto;
+  }
+}
+
+@media (min-width: 768px) {
+  .exercise-card {
+    row-gap: 2px;
+  }
+}

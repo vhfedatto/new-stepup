@@ -20,6 +20,15 @@ export function plural(count: number, singular: string, pluralForm = `${singular
   return `${count} ${count === 1 ? singular : pluralForm}`
 }
 
+/** Descanso curto para os cards: "45s", "1min 30s", "Livre". */
+export function formatRestShort(seconds: number | null) {
+  if (seconds === null || seconds === undefined) return 'Livre'
+  if (seconds < 60) return `${seconds}s`
+  const minutes = Math.floor(seconds / 60)
+  const rest = seconds % 60
+  return `${minutes}min${rest ? ` ${rest}s` : ''}`
+}
+
 export function formatRest(seconds: number | null) {
   if (seconds === null || seconds === undefined) return 'Descanso livre'
   if (seconds < 60) return `${seconds}s de descanso`

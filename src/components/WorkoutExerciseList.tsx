@@ -1,18 +1,19 @@
 import { WorkoutItem } from '../services/workouts'
-import { formatRest } from '../utils/format'
+import { formatRestShort } from '../utils/format'
 
-/** Exercícios do treino na ordem de execução. */
+/** Exercícios do treino na ordem de execução, em cards escaneáveis (séries, repetições e descanso). */
 export default function WorkoutExerciseList({ items }: { items: WorkoutItem[] }) {
-  return <ol className="exercise-steps">
-    {items.map(item => <li className="exercise-step" key={item.position}>
-      <span className="position-badge">{item.position}</span>
-      <div className="student-copy">
-        <strong>{item.name}</strong>
-        <small>{item.muscleGroup ?? 'Sem grupo muscular'}</small>
-      </div>
-      <div className="exercise-step-dose">
-        <strong>{item.sets} × {item.repetitions}</strong>
-        <small>{formatRest(item.restSeconds)}</small>
+  return <ol className="exercise-cards">
+    {items.map(item => <li className="exercise-card" key={item.position}>
+      <span className="exercise-card-order" aria-hidden="true">{item.position}</span>
+      <div className="exercise-card-body">
+        <strong className="exercise-card-name">{item.name}</strong>
+        <small className="exercise-card-group">{item.muscleGroup ?? 'Sem grupo muscular'}</small>
+        <dl className="exercise-dose">
+          <div><dt>Séries</dt><dd>{item.sets}</dd></div>
+          <div><dt>Repetições</dt><dd>{item.repetitions}</dd></div>
+          <div><dt>Descanso</dt><dd>{formatRestShort(item.restSeconds)}</dd></div>
+        </dl>
       </div>
     </li>)}
   </ol>
