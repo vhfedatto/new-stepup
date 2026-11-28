@@ -6,6 +6,7 @@ import RequiredMark, { RequiredNote } from '../components/RequiredMark'
 import StateMessage from '../components/StateMessage'
 import SubmitButton from '../components/SubmitButton'
 import { ApiError, errorMessage } from '../services/api'
+import { CATALOG, catalogFor, rememberRecentExercise } from '../services/exerciseCatalog'
 import { createExercise, getExercise, updateExercise } from '../services/exercises'
 
 type Values = { name: string; muscleGroup: string; description: string }
@@ -48,7 +49,14 @@ export default function ExerciseFormPage() {
   }, [id])
 
   function update(field: keyof Values, value: string) {
-    setValues(current => ({ ...current, [field]: value }))
+    // Nome do catálogo escolhido na sugestão: completa só os campos ainda vazios (nada é sobrescrito).
+    const meta = field === 'name' && !editing ? catalogFor({ name: value }) : undefined
+    setValues(current => ({
+      ...current,
+      [field]: value,
+      ...(meta && !current.muscleGroup.trim() ? { muscleGroup: meta.muscleGroup } : {}),
+      ...(meta && !current.description.trim() ? { description: meta.description } : {}),
+    }))
     if (fieldErrors[field]) setFieldErrors(current => ({ ...current, [field]: undefined }))
     setSubmitError('')
   }
@@ -81,8 +89,9 @@ export default function ExerciseFormPage() {
     setSubmitError('')
     const payload = { name: values.name.trim(), muscleGroup: values.muscleGroup.trim(), description: values.description.trim() }
     try {
-      if (id) await updateExercise(id, payload)
-      else await createExercise(payload)
+      const saved = id ? await updateExercise(id, payload) : await createExercise(payload)
+      // Recém-criado/editado sempre aparece na biblioteca, mesmo que pareça registro de teste.
+      if (saved?.id) rememberRecentExercise(saved.id)
       navigate(back.to, { state: { feedback: id ? 'Exercício atualizado.' : 'Exercício cadastrado.' } })
     } catch (err) {
       // Erro recuperável: os dados digitados ficam no formulário.
@@ -106,7 +115,8 @@ export default function ExerciseFormPage() {
     {submitError && <p className="form-error" role="alert">{submitError}</p>}
     <form ref={formRef} onSubmit={handleSubmit} noValidate>
       <label htmlFor="exercise-name">Nome<RequiredMark /></label>
-      <input id="exercise-name" value={values.name} placeholder="Ex.: Agachamento livre" onChange={e => update('name', e.target.value)} aria-required="true" aria-invalid={Boolean(fieldErrors.name)} aria-describedby={describe('name')} disabled={submitting} />
+      <input id="exercise-name" list="exercise-catalog-names" autoComplete="off" value={values.name} placeholder="Ex.: Agachamento livre" onChange={e => update('name', e.target.value)} aria-required="true" aria-invalid={Boolean(fieldErrors.name)} aria-describedby={describe('name')} disabled={submitting} />
+      <datalist id="exercise-catalog-names">{CATALOG.map(entry => <option key={entry.slug} value={entry.name}>{entry.muscleGroup}</option>)}</datalist>
       {fieldErrors.name && <span className="field-error" id="exercise-name-error">{fieldErrors.name}</span>}
       <label htmlFor="exercise-group">Grupo muscular (opcional)</label>
       <input id="exercise-group" value={values.muscleGroup} placeholder="Ex.: Pernas" onChange={e => update('muscleGroup', e.target.value)} aria-invalid={Boolean(fieldErrors.muscleGroup)} aria-describedby={describe('muscleGroup')} disabled={submitting} />

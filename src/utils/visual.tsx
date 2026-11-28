@@ -1,4 +1,4 @@
-import { Barbell, HandFist, Heartbeat, PersonArmsSpread, PersonSimpleRun, SneakerMove, Target } from '@phosphor-icons/react'
+import { ArrowsDownUp, Barbell, Chair, Gear, HandFist, HandGrabbing, Heartbeat, PersonArmsSpread, PersonSimpleRun, PersonSimpleTaiChi, SneakerMove, Target } from '@phosphor-icons/react'
 import { ReactNode } from 'react'
 
 const normalize = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -7,8 +7,9 @@ const normalize = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, ''
 const CATEGORIES: { keys: string[]; icon: (size: number) => ReactNode; tone: number }[] = [
   { keys: ['perna', 'inferior', 'gluteo', 'quadricep', 'posterior', 'panturrilha', 'coxa'], icon: s => <SneakerMove size={s} weight="duotone" />, tone: 1 },
   { keys: ['peito', 'peitoral', 'superior'], icon: s => <Barbell size={s} weight="duotone" />, tone: 2 },
-  { keys: ['costa', 'dorsal', 'lombar', 'trapezio'], icon: s => <PersonArmsSpread size={s} weight="duotone" />, tone: 3 },
-  { keys: ['braco', 'bicep', 'tricep', 'antebraco', 'ombro', 'deltoide'], icon: s => <HandFist size={s} weight="duotone" />, tone: 4 },
+  { keys: ['costa', 'dorsal', 'lombar', 'trapezio'], icon: s => <HandGrabbing size={s} weight="duotone" />, tone: 3 },
+  { keys: ['braco', 'bicep', 'tricep', 'antebraco'], icon: s => <HandFist size={s} weight="duotone" />, tone: 4 },
+  { keys: ['ombro', 'deltoide'], icon: s => <PersonArmsSpread size={s} weight="duotone" />, tone: 7 },
   { keys: ['abdom', 'core', 'abs'], icon: s => <Target size={s} weight="duotone" />, tone: 5 },
   { keys: ['cardio', 'aerob', 'corrida', 'hiit'], icon: s => <Heartbeat size={s} weight="duotone" />, tone: 6 },
   { keys: ['funcional', 'mobilidade', 'alongamento'], icon: s => <PersonSimpleRun size={s} weight="duotone" />, tone: 6 },
@@ -20,6 +21,20 @@ export function categoryOf(muscleGroup: string | null | undefined) {
   return {
     icon: match?.icon ?? ((s: number) => <Barbell size={s} weight="duotone" />),
     tone: match?.tone ?? 0,
+  }
+}
+
+/** Ícone do equipamento (metadado local do catálogo). */
+export function equipmentIcon(equipment: string | undefined, size = 14, weight: 'bold' | 'duotone' = 'bold'): ReactNode {
+  switch (normalize(equipment ?? '')) {
+    case 'barra':
+    case 'halteres': return <Barbell size={size} weight={weight} />
+    case 'polia': return <ArrowsDownUp size={size} weight={weight} />
+    case 'maquina': return <Gear size={size} weight={weight} />
+    case 'barra fixa': return <HandGrabbing size={size} weight={weight} />
+    case 'banco': return <Chair size={size} weight={weight} />
+    case 'peso corporal': return <PersonSimpleTaiChi size={size} weight={weight} />
+    default: return null
   }
 }
 

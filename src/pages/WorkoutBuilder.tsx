@@ -8,6 +8,7 @@ import RequiredMark, { RequiredNote } from '../components/RequiredMark'
 import SubmitButton from '../components/SubmitButton'
 import StateMessage from '../components/StateMessage'
 import { errorMessage } from '../services/api'
+import { GROUP_ORDER } from '../services/exerciseCatalog'
 import { Exercise, listExercises } from '../services/exercises'
 import { listStudents, Student } from '../services/students'
 import { createWorkout } from '../services/workouts'
@@ -82,6 +83,14 @@ export default function WorkoutBuilder() {
   }, [items])
 
   const exerciseById = new Map(exercises.map(e => [e.id, e]))
+  // Seleção organizada por grupo muscular (mesma ordem da biblioteca); o rótulo de cada opção não muda.
+  const exerciseGroups = [...exercises.reduce((map, exercise) => {
+    const label = exercise.muscleGroup?.trim() || 'Sem grupo muscular'
+    return map.set(label, [...(map.get(label) ?? []), exercise])
+  }, new Map<string, Exercise[]>())].sort(([a], [b]) => {
+    const rank = (label: string) => { const i = GROUP_ORDER.indexOf(label); return i === -1 ? GROUP_ORDER.length : i }
+    return rank(a) - rank(b) || a.localeCompare(b, 'pt-BR')
+  })
   const dirty = Boolean(name.trim() || items.length)
 
   function addItem() {
@@ -221,7 +230,9 @@ export default function WorkoutBuilder() {
           ? <p className="field-hint">Sua biblioteca está vazia. <Link className="inline-link" to="/exercises/new" state={{ from: builderPath, fromLabel: 'Criar treino' }}>Cadastre um exercício</Link> e volte para cá.</p>
           : <div className="add-row">
               <select id="workout-add" value={toAdd} onChange={e => setToAdd(e.target.value)} disabled={submitting}>
-                {exercises.map(e => <option key={e.id} value={e.id}>{e.name}{e.muscleGroup ? ` — ${e.muscleGroup}` : ''}</option>)}
+                {exerciseGroups.map(([label, items]) => <optgroup key={label} label={label}>
+                  {items.map(e => <option key={e.id} value={e.id}>{e.name}{e.muscleGroup ? ` — ${e.muscleGroup}` : ''}</option>)}
+                </optgroup>)}
               </select>
               <button className="button" type="button" onClick={addItem} disabled={submitting}><Plus size={18} weight="bold" />Adicionar</button>
             </div>}
