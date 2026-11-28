@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import BackLink, { useBackTarget } from '../components/BackLink'
 import StudentForm from '../components/students/StudentForm'
 import { errorMessage } from '../services/api'
 import { createStudent, getStudentById, Student, StudentInput, updateStudent } from '../services/students'
@@ -8,6 +9,7 @@ export default function StudentFormPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const editing = Boolean(id)
+  const back = useBackTarget({ to: '/students', label: 'Alunos' })
   const [student, setStudent] = useState<Student | undefined>()
   const [loading, setLoading] = useState(editing)
   const [loadError, setLoadError] = useState('')
@@ -25,10 +27,21 @@ export default function StudentFormPage() {
   const initialValues = useMemo(() => student ? { name: student.name, email: student.email } : undefined, [student])
 
   async function handleSubmit(values: StudentInput) {
-    if (id) await updateStudent(id, values)
-    else await createStudent(values)
-    navigate('/students', { state: { feedback: id ? 'Aluno atualizado com sucesso.' : 'Aluno cadastrado com sucesso.' } })
+    if (id) {
+      await updateStudent(id, values)
+      navigate(back.to, { state: { feedback: 'Aluno atualizado com sucesso.' } })
+      return
+    }
+    const created = await createStudent(values)
+    // Próximo passo do fluxo: atribuir um treino ao aluno recém-cadastrado.
+    navigate('/students', { state: { feedback: {
+      text: 'Aluno cadastrado com sucesso.',
+      action: { to: `/workouts/new?studentId=${created.id}`, label: 'Criar treino', state: { from: '/students', fromLabel: 'Alunos' } },
+    } } })
   }
 
-  return <StudentForm mode={editing ? 'edit' : 'create'} initialValues={initialValues} loading={loading} loadError={loadError} onSubmit={handleSubmit} onCancel={() => navigate('/students')} />
+  return <div className="form-page">
+    <BackLink {...back} />
+    <StudentForm mode={editing ? 'edit' : 'create'} initialValues={initialValues} loading={loading} loadError={loadError} onSubmit={handleSubmit} onCancel={() => navigate(back.to)} />
+  </div>
 }

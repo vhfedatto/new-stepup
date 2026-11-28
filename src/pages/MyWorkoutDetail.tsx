@@ -1,17 +1,19 @@
 import { CheckCircle } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import BackLink from '../components/BackLink'
 import PageHeader from '../components/PageHeader'
 import SectionHeader from '../components/SectionHeader'
 import WorkoutExerciseList from '../components/WorkoutExerciseList'
 import { errorMessage } from '../services/api'
-import { completeWorkout, getMyWorkout, WorkoutDetail, WorkoutSession } from '../services/workouts'
-import { formatDateTime } from '../utils/format'
+import { completeWorkout, getMyWorkout, listMyWorkouts, WorkoutDetail, WorkoutSession, WorkoutSummary } from '../services/workouts'
+import { completionLabel, formatDateTime, plural } from '../utils/format'
 
 /** Treino na visão do aluno (STEP-16) com a ação "Concluir treino" (STEP-20). */
 export default function MyWorkoutDetail() {
   const { id } = useParams<{ id: string }>()
   const [workout, setWorkout] = useState<WorkoutDetail | null>(null)
+  const [summary, setSummary] = useState<WorkoutSummary | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [completing, setCompleting] = useState(false)
@@ -22,8 +24,13 @@ export default function MyWorkoutDetail() {
   useEffect(() => {
     if (!id) return
     let active = true
-    getMyWorkout(id)
-      .then(item => { if (active) setWorkout(item) })
+    // O resumo (conclusões anteriores) é complementar: se falhar, o treino continua utilizável.
+    Promise.all([getMyWorkout(id), listMyWorkouts().catch(() => [] as WorkoutSummary[])])
+      .then(([item, list]) => {
+        if (!active) return
+        setWorkout(item)
+        setSummary(list.find(w => w.id === item.id) ?? null)
+      })
       .catch(err => { if (active) setError(errorMessage(err, 'Não foi possível carregar o treino.')) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -36,8 +43,10 @@ export default function MyWorkoutDetail() {
     setCompleting(true)
     setCompleteError('')
     try {
-      const { session } = await completeWorkout(id)
+      const { session, replayed } = await completeWorkout(id)
       setCompleted(session)
+      // Reflete a nova conclusão no estado exibido (replay = a mesma conclusão, não soma de novo).
+      if (!replayed) setSummary(current => current ? { ...current, completionCount: current.completionCount + 1, lastCompletedAt: session.completedAt } : current)
     } catch (err) {
       // A chave pendente foi mantida: tentar de novo não gera conclusão duplicada.
       setCompleteError(errorMessage(err, 'Não foi possível registrar a conclusão. Tente novamente.'))
@@ -47,12 +56,18 @@ export default function MyWorkoutDetail() {
     }
   }
 
+  const back = <BackLink to="/my-workouts" label="Meus treinos" />
+
   if (loading) return <section className="page-section"><div className="state-message"><p>Carregando treino...</p></div></section>
-  if (error || !workout) return <section className="page-section"><div className="state-message error-state" role="alert"><p>{error || 'Treino não encontrado.'}</p></div><Link className="button secondary back-button" to="/my-workouts">Voltar para meus treinos</Link></section>
+  if (error || !workout) return <section className="page-section">{back}<div className="state-message error-state" role="alert"><p>{error || 'Treino não encontrado.'}</p></div></section>
 
   return <section className="page-section">
+    {back}
     <PageHeader title={workout.name} />
-    <p className="page-subtitle">{workout.exercises.length} exercício(s) · siga a ordem abaixo</p>
+    <p className="page-subtitle">
+      {plural(workout.exercises.length, 'exercício')} · siga a ordem
+      {summary && <span className={`chip${summary.completionCount > 0 ? ' chip-done' : ''}`}>{summary.completionCount > 0 ? completionLabel(summary.completionCount, summary.lastCompletedAt) : 'Ainda não concluído'}</span>}
+    </p>
 
     <section className="home-section">
       <SectionHeader title="Exercícios" />

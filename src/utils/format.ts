@@ -15,6 +15,11 @@ export function completionLabel(count: number, lastCompletedAt: string | null) {
   return `Concluído ${count}x · último em ${formatDateTime(lastCompletedAt)}`
 }
 
+/** "1 treino" / "3 treinos". */
+export function plural(count: number, singular: string, pluralForm = `${singular}s`) {
+  return `${count} ${count === 1 ? singular : pluralForm}`
+}
+
 export function formatRest(seconds: number | null) {
   if (seconds === null || seconds === undefined) return 'Descanso livre'
   if (seconds < 60) return `${seconds}s de descanso`

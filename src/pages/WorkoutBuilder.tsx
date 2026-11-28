@@ -1,6 +1,8 @@
 import { ArrowDown, ArrowUp, Plus, Trash } from '@phosphor-icons/react'
 import { FormEvent, useEffect, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import BackLink, { BackState, useBackTarget } from '../components/BackLink'
+import FeedbackBanner, { useRouteFeedback } from '../components/FeedbackBanner'
 import { errorMessage } from '../services/api'
 import { Exercise, listExercises } from '../services/exercises'
 import { listStudents, Student } from '../services/students'
@@ -20,12 +22,17 @@ function intIn(value: string, min: number, max: number) {
 /** Monta um treino e atribui a um aluno (STEPs 14 e 15). A ordem da lista é a ordem de execução. */
 export default function WorkoutBuilder() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [params] = useSearchParams()
+  const presetStudentId = params.get('studentId') ?? ''
+  // Aberto a partir de um aluno: Voltar/Cancelar retornam ao perfil dele; senão, à tela de origem ou à lista de treinos.
+  const back = useBackTarget(presetStudentId ? { to: `/students/${presetStudentId}`, label: 'Perfil do aluno' } : { to: '/workouts', label: 'Treinos' })
+  const [feedback, setFeedback] = useRouteFeedback()
   const [students, setStudents] = useState<Student[]>([])
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
-  const [studentId, setStudentId] = useState(params.get('studentId') ?? '')
+  const [studentId, setStudentId] = useState(presetStudentId)
   const [name, setName] = useState('')
   const [items, setItems] = useState<Item[]>([])
   const [toAdd, setToAdd] = useState('')
@@ -39,6 +46,8 @@ export default function WorkoutBuilder() {
       .then(([studentList, exerciseList]) => {
         if (!active) return
         setStudents(studentList)
+        // Pré-seleção inválida (aluno excluído ou de outro personal) volta para a escolha manual.
+        setStudentId(current => studentList.some(s => String(s.id) === current) ? current : '')
         setExercises(exerciseList)
         if (exerciseList.length) setToAdd(String(exerciseList[0].id))
       })
@@ -108,7 +117,11 @@ export default function WorkoutBuilder() {
           ...(item.restSeconds.trim() ? { restSeconds: Number(item.restSeconds) } : {}),
         })),
       })
-      navigate(`/workouts/${created.id}`, { state: { feedback: `Treino atribuído a ${created.studentName}.` } })
+      // O detalhe do treino é onde o personal acompanha as conclusões; dali, Voltar retorna ao contexto de origem.
+      const origin: BackState = presetStudentId || !(location.state as BackState | null)?.from
+        ? { from: `/students/${created.studentId}`, fromLabel: 'Perfil do aluno' }
+        : { from: back.to, fromLabel: back.label }
+      navigate(`/workouts/${created.id}`, { state: { feedback: `Treino atribuído a ${created.studentName}.`, ...origin } })
     } catch (err) {
       setSubmitError(errorMessage(err, 'Não foi possível salvar o treino. Tente novamente.'))
     } finally {
@@ -116,12 +129,16 @@ export default function WorkoutBuilder() {
     }
   }
 
-  if (loading) return <section className="form-card wide"><div className="state-message">Carregando...</div></section>
-  if (loadError) return <section className="form-card wide"><div className="state-message error-state" role="alert">{loadError}</div></section>
-  if (students.length === 0) return <section className="form-card wide"><div className="state-message"><h2>Nenhum aluno cadastrado</h2><p>Cadastre um aluno antes de montar um treino.</p><Link className="button" to="/students/new">Adicionar aluno</Link></div></section>
+  const selectedStudent = students.find(s => String(s.id) === studentId)
+  const builderPath = `/workouts/new${studentId ? `?studentId=${studentId}` : ''}`
 
-  return <section className="form-card wide">
-    <div className="form-heading"><p className="eyebrow">Treinos</p><h1>Montar treino</h1></div>
+  if (loading) return <div className="form-page wide"><section className="form-card"><div className="state-message">Carregando...</div></section></div>
+  if (loadError) return <div className="form-page wide"><BackLink {...back} /><section className="form-card"><div className="state-message error-state" role="alert">{loadError}</div></section></div>
+  if (students.length === 0) return <div className="form-page wide"><BackLink {...back} /><section className="form-card"><div className="state-message"><h2>Nenhum aluno cadastrado</h2><p>Cadastre um aluno antes de criar um treino.</p><Link className="button" to="/students/new"><Plus size={19} weight="bold" />Cadastrar aluno</Link></div></section></div>
+
+  return <div className="form-page wide"><BackLink {...back} /><section className="form-card">
+    <div className="form-heading"><p className="eyebrow">Treinos</p><h1>Criar treino</h1>{selectedStudent && <p className="form-subtitle">Para {selectedStudent.name}</p>}</div>
+    <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
     {submitError && <p className="form-error" role="alert">{submitError}</p>}
     <form onSubmit={handleSubmit} noValidate>
       <label htmlFor="workout-student">Aluno</label>
@@ -137,7 +154,7 @@ export default function WorkoutBuilder() {
 
       <label htmlFor="workout-add">Exercícios</label>
       {exercises.length === 0
-        ? <p className="field-hint">Sua biblioteca está vazia. <Link className="inline-link" to="/exercises/new">Cadastre um exercício</Link> primeiro.</p>
+        ? <p className="field-hint">Sua biblioteca está vazia. <Link className="inline-link" to="/exercises/new" state={{ from: builderPath, fromLabel: 'Criar treino' }}>Cadastre um exercício</Link> e volte para cá.</p>
         : <div className="add-row">
             <select id="workout-add" value={toAdd} onChange={e => setToAdd(e.target.value)} disabled={submitting}>
               {exercises.map(e => <option key={e.id} value={e.id}>{e.name}{e.muscleGroup ? ` — ${e.muscleGroup}` : ''}</option>)}
@@ -170,9 +187,9 @@ export default function WorkoutBuilder() {
       </ol>}
 
       <div className="form-actions">
-        <button className="button secondary" type="button" onClick={() => navigate(-1)} disabled={submitting}>Cancelar</button>
+        <button className="button secondary" type="button" onClick={() => navigate(back.to)} disabled={submitting}>Cancelar</button>
         <button className="button" type="submit" disabled={submitting}>{submitting ? 'Salvando...' : 'Salvar e atribuir'}</button>
       </div>
     </form>
-  </section>
+  </section></div>
 }

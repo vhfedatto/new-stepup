@@ -77,6 +77,21 @@ export function deleteWorkout(id: number | string) {
   return apiRequest<void>(`/workouts/${id}`, { method: 'DELETE' })
 }
 
+export type StudentWorkoutStats = { count: number; completions: number; lastCompletedAt: string | null }
+
+/** Agrupa os resumos de GET /workouts por aluno (só dados reais da API, sem chamadas extras). */
+export function statsByStudent(workouts: WorkoutSummary[]) {
+  const stats = new Map<number, StudentWorkoutStats>()
+  for (const workout of workouts) {
+    const current = stats.get(workout.studentId) ?? { count: 0, completions: 0, lastCompletedAt: null }
+    current.count += 1
+    current.completions += workout.completionCount
+    if (workout.lastCompletedAt && (!current.lastCompletedAt || workout.lastCompletedAt > current.lastCompletedAt)) current.lastCompletedAt = workout.lastCompletedAt
+    stats.set(workout.studentId, current)
+  }
+  return stats
+}
+
 // ---------------------------------------------------------------- aluno
 
 export function listMyWorkouts() {

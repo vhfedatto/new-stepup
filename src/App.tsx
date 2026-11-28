@@ -9,6 +9,7 @@ import StudentDetail from './pages/StudentDetail'
 import Exercises from './pages/Exercises'
 import ExerciseFormPage from './pages/ExerciseFormPage'
 import WorkoutBuilder from './pages/WorkoutBuilder'
+import Workouts from './pages/Workouts'
 import WorkoutDetailPage from './pages/WorkoutDetailPage'
 import MyWorkouts from './pages/MyWorkouts'
 import MyWorkoutDetail from './pages/MyWorkoutDetail'
@@ -32,6 +33,7 @@ export default function App() {
         <Route path="/exercises" element={<Exercises />} />
         <Route path="/exercises/new" element={<ExerciseFormPage />} />
         <Route path="/exercises/:id/edit" element={<ExerciseFormPage />} />
+        <Route path="/workouts" element={<Workouts />} />
         <Route path="/workouts/new" element={<WorkoutBuilder />} />
         <Route path="/workouts/:id" element={<WorkoutDetailPage />} />
       </Route>

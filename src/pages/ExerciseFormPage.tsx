@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import BackLink, { useBackTarget } from '../components/BackLink'
 import { ApiError, errorMessage } from '../services/api'
 import { createExercise, getExercise, updateExercise } from '../services/exercises'
 
@@ -13,6 +14,8 @@ export default function ExerciseFormPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const editing = Boolean(id)
+  // Origem contextual: ex.: o Workout Builder com a biblioteca vazia volta para ele depois de salvar.
+  const back = useBackTarget({ to: '/exercises', label: 'Exercícios' })
   const [values, setValues] = useState<Values>({ name: '', muscleGroup: '', description: '' })
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [loading, setLoading] = useState(editing)
@@ -54,7 +57,7 @@ export default function ExerciseFormPage() {
     try {
       if (id) await updateExercise(id, payload)
       else await createExercise(payload)
-      navigate('/exercises', { state: { feedback: id ? 'Exercício atualizado com sucesso.' : 'Exercício cadastrado com sucesso.' } })
+      navigate(back.to, { state: { feedback: id ? 'Exercício atualizado com sucesso.' : 'Exercício cadastrado com sucesso.' } })
     } catch (err) {
       if (err instanceof ApiError) setFieldErrors(err.fieldErrors as FieldErrors)
       setSubmitError(errorMessage(err, 'Não foi possível salvar o exercício. Tente novamente.'))
@@ -63,10 +66,10 @@ export default function ExerciseFormPage() {
     }
   }
 
-  if (loading) return <section className="form-card"><div className="state-message">Carregando exercício...</div></section>
-  if (loadError) return <section className="form-card"><div className="state-message error-state" role="alert">{loadError}</div><button className="button secondary back-button" type="button" onClick={() => navigate('/exercises')}>Voltar para exercícios</button></section>
+  if (loading) return <div className="form-page"><section className="form-card"><div className="state-message">Carregando exercício...</div></section></div>
+  if (loadError) return <div className="form-page"><BackLink {...back} /><section className="form-card"><div className="state-message error-state" role="alert">{loadError}</div></section></div>
 
-  return <section className="form-card">
+  return <div className="form-page"><BackLink {...back} /><section className="form-card">
     <div className="form-heading"><p className="eyebrow">Biblioteca</p><h1>{editing ? 'Editar exercício' : 'Adicionar exercício'}</h1></div>
     {submitError && <p className="form-error" role="alert">{submitError}</p>}
     <form onSubmit={handleSubmit} noValidate>
@@ -80,9 +83,9 @@ export default function ExerciseFormPage() {
       <textarea id="exercise-description" rows={4} value={values.description} placeholder="Como executar, cuidados..." onChange={e => update('description', e.target.value)} aria-invalid={Boolean(fieldErrors.description)} disabled={submitting} />
       {fieldErrors.description && <span className="field-error">{fieldErrors.description}</span>}
       <div className="form-actions">
-        <button className="button secondary" type="button" onClick={() => navigate('/exercises')} disabled={submitting}>Cancelar</button>
+        <button className="button secondary" type="button" onClick={() => navigate(back.to)} disabled={submitting}>Cancelar</button>
         <button className="button" type="submit" disabled={submitting}>{submitting ? 'Salvando...' : 'Salvar'}</button>
       </div>
     </form>
-  </section>
+  </section></div>
 }

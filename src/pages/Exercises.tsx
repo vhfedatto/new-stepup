@@ -1,6 +1,7 @@
 import { Barbell, DotsThree, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+import FeedbackBanner, { useRouteFeedback } from '../components/FeedbackBanner'
 import PageHeader from '../components/PageHeader'
 import { errorMessage } from '../services/api'
 import { deleteExercise, Exercise, listExercises } from '../services/exercises'
@@ -10,14 +11,8 @@ export default function Exercises() {
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [feedback, setFeedback] = useState('')
+  const [feedback, setFeedback] = useRouteFeedback()
   const [deletingId, setDeletingId] = useState<number | null>(null)
-  const location = useLocation()
-
-  useEffect(() => {
-    const message = (location.state as { feedback?: string } | null)?.feedback
-    if (message) setFeedback(message)
-  }, [location.state])
 
   useEffect(() => {
     let active = true
@@ -31,14 +26,14 @@ export default function Exercises() {
   async function handleDelete(exercise: Exercise) {
     if (deletingId !== null) return
     if (!window.confirm(`Excluir o exercício ${exercise.name}? Ele sai da biblioteca, mas continua nos treinos que já o usam.`)) return
-    setFeedback('')
+    setFeedback(null)
     setDeletingId(exercise.id)
     try {
       await deleteExercise(exercise.id)
       setExercises(current => current.filter(item => item.id !== exercise.id))
-      setFeedback('Exercício excluído com sucesso.')
+      setFeedback({ text: 'Exercício excluído com sucesso.' })
     } catch (err) {
-      setFeedback(errorMessage(err, 'Não foi possível excluir o exercício. Tente novamente.'))
+      setFeedback({ text: errorMessage(err, 'Não foi possível excluir o exercício. Tente novamente.'), tone: 'error' })
     } finally {
       setDeletingId(null)
     }
@@ -46,10 +41,10 @@ export default function Exercises() {
 
   return <section className="students-page">
     <PageHeader title="Exercícios" action={<Link className="button add-student-button" to="/exercises/new" aria-label="Adicionar exercício"><Plus size={20} weight="bold" /><span>Adicionar exercício</span></Link>} />
-    {feedback && <p className="feedback" role="status">{feedback}</p>}
+    <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
     {loading && <div className="state-message"><p>Carregando exercícios...</p></div>}
     {!loading && error && <div className="state-message error-state" role="alert"><p>{error}</p></div>}
-    {!loading && !error && exercises.length === 0 && <div className="state-message"><h2>Nenhum exercício cadastrado</h2><p>Monte sua biblioteca para usar nos treinos.</p><Link className="button" to="/exercises/new"><Plus size={19} weight="bold" />Adicionar exercício</Link></div>}
+    {!loading && !error && exercises.length === 0 && <div className="state-message"><h2>Nenhum exercício cadastrado</h2><p>Os exercícios da biblioteca são usados para montar os treinos.</p><Link className="button" to="/exercises/new"><Plus size={19} weight="bold" />Adicionar exercício</Link></div>}
     {!loading && !error && exercises.length > 0 && <div className="student-list" role="list">
       {exercises.map(exercise => <article className="student-row" key={exercise.id} role="listitem">
         <div className="student-summary">

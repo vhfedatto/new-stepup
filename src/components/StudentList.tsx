@@ -1,28 +1,39 @@
-import { DotsThree, PencilSimple, Trash } from '@phosphor-icons/react'
+import { ClipboardText, DotsThree, PencilSimple, Trash } from '@phosphor-icons/react'
 import { Link } from 'react-router-dom'
 import { Student } from '../services/students'
+import { StudentWorkoutStats } from '../services/workouts'
+import { plural } from '../utils/format'
 import StudentAvatar from './StudentAvatar'
 
 type StudentListProps = {
   students: Student[]
   onDelete: (student: Student) => void
   deletingId: number | null
+  /** Treinos ativos por aluno; ausente quando a lista de treinos não pôde ser carregada. */
+  stats?: Map<number, StudentWorkoutStats>
 }
 
-export default function StudentList({ students, onDelete, deletingId }: StudentListProps) {
+const fromList = { from: '/students', fromLabel: 'Alunos' }
+
+export default function StudentList({ students, onDelete, deletingId, stats }: StudentListProps) {
   return <div className="student-list" role="list">
-    {students.map(student => <article className="student-row" key={student.id} role="listitem">
-      <Link className="student-summary" to={`/students/${student.id}`}>
-        <StudentAvatar name={student.name} />
-        <div className="student-copy"><h2>{student.name}</h2><p>{student.email}</p></div>
-      </Link>
-      <details className="student-menu">
-        <summary aria-label={`Ações para ${student.name}`}><DotsThree size={24} weight="bold" /></summary>
-        <div className="student-menu-popover">
-          <Link to={`/students/${student.id}/edit`}><PencilSimple size={17} />Editar</Link>
-          <button type="button" onClick={() => onDelete(student)} disabled={deletingId !== null}><Trash size={17} />{deletingId === student.id ? 'Excluindo...' : 'Excluir'}</button>
-        </div>
-      </details>
-    </article>)}
+    {students.map(student => {
+      const info = stats?.get(student.id)
+      return <article className="student-row" key={student.id} role="listitem">
+        <Link className="student-summary" to={`/students/${student.id}`}>
+          <StudentAvatar name={student.name} />
+          <div className="student-copy"><h2>{student.name}</h2><p>{student.email}</p></div>
+        </Link>
+        {stats && <span className={`chip${info ? '' : ' chip-warning'}`}>{info ? plural(info.count, 'treino') : 'Sem treino'}</span>}
+        <details className="student-menu">
+          <summary aria-label={`Ações para ${student.name}`}><DotsThree size={24} weight="bold" /></summary>
+          <div className="student-menu-popover">
+            <Link to={`/workouts/new?studentId=${student.id}`} state={fromList}><ClipboardText size={17} />Criar treino</Link>
+            <Link to={`/students/${student.id}/edit`} state={fromList}><PencilSimple size={17} />Editar</Link>
+            <button type="button" onClick={() => onDelete(student)} disabled={deletingId !== null}><Trash size={17} />{deletingId === student.id ? 'Excluindo...' : 'Excluir'}</button>
+          </div>
+        </details>
+      </article>
+    })}
   </div>
 }

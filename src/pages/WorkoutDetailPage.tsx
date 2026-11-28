@@ -1,6 +1,8 @@
 import { CheckCircle } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import BackLink, { useBackTarget } from '../components/BackLink'
+import FeedbackBanner, { useRouteFeedback } from '../components/FeedbackBanner'
 import PageHeader from '../components/PageHeader'
 import SectionHeader from '../components/SectionHeader'
 import WorkoutExerciseList from '../components/WorkoutExerciseList'
@@ -12,12 +14,12 @@ import { formatDateTime } from '../utils/format'
 export default function WorkoutDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const location = useLocation()
+  const back = useBackTarget({ to: '/workouts', label: 'Treinos' })
   const [workout, setWorkout] = useState<WorkoutDetail | null>(null)
   const [sessions, setSessions] = useState<WorkoutSession[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [feedback, setFeedback] = useState((location.state as { feedback?: string } | null)?.feedback ?? '')
+  const [feedback, setFeedback] = useRouteFeedback()
   const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
@@ -33,25 +35,28 @@ export default function WorkoutDetailPage() {
   async function handleDeactivate() {
     if (!workout || !window.confirm(`Desativar o treino ${workout.name}? O aluno deixa de vê-lo; o histórico de conclusões continua disponível.`)) return
     setDeleting(true)
-    setFeedback('')
+    setFeedback(null)
     try {
       await deleteWorkout(workout.id)
-      navigate(`/students/${workout.studentId}`)
+      // Volta para onde o treino desativado é listado: lista de treinos ou perfil do aluno.
+      navigate(back.to === '/workouts' ? '/workouts' : `/students/${workout.studentId}`, { state: { feedback: `Treino ${workout.name} desativado.` } })
     } catch (err) {
-      setFeedback(errorMessage(err, 'Não foi possível desativar o treino.'))
+      setFeedback({ text: errorMessage(err, 'Não foi possível desativar o treino.'), tone: 'error' })
       setDeleting(false)
     }
   }
 
   if (loading) return <section className="page-section"><div className="state-message"><p>Carregando treino...</p></div></section>
-  if (error || !workout) return <section className="page-section"><div className="state-message error-state" role="alert"><p>{error || 'Treino não encontrado.'}</p></div><Link className="button secondary back-button" to="/dashboard">Voltar ao início</Link></section>
+  if (error || !workout) return <section className="page-section"><BackLink {...back} /><div className="state-message error-state" role="alert"><p>{error || 'Treino não encontrado.'}</p></div></section>
 
   return <section className="page-section">
+    <BackLink {...back} />
     <PageHeader title={workout.name} action={workout.active && <button className="button secondary danger-text" type="button" onClick={handleDeactivate} disabled={deleting}>{deleting ? 'Desativando...' : 'Desativar treino'}</button>} />
-    {feedback && <p className="feedback" role="status">{feedback}</p>}
+    <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
     <p className="page-subtitle">
       Aluno: <Link className="inline-link" to={`/students/${workout.studentId}`}>{workout.studentName}</Link> · criado em {formatDateTime(workout.createdAt)}
       {!workout.active && <span className="status-pill">Desativado</span>}
+      {workout.active && <span className={`chip${sessions.length ? ' chip-done' : ''}`}>{sessions.length ? `${sessions.length}x concluído` : 'Pendente'}</span>}
     </p>
 
     <section className="home-section">
