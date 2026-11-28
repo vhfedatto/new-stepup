@@ -1,6 +1,0 @@
-spring:
-  flyway:
-    # Em dev, além das migrations, roda o seed com usuários de teste.
-    locations: classpath:db/migration,classpath:db/seed
-  jpa:
-    show-sql: true
