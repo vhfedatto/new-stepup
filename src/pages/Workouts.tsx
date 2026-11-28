@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import FeedbackBanner, { useRouteFeedback } from '../components/FeedbackBanner'
 import PageHeader from '../components/PageHeader'
+import Segmented from '../components/Segmented'
 import StateMessage from '../components/StateMessage'
 import WorkoutSummaryList from '../components/WorkoutSummaryList'
 import { errorMessage } from '../services/api'
@@ -49,13 +50,9 @@ export default function Workouts() {
     {!loading && error && <StateMessage kind="error" text={error} onRetry={() => setReloadKey(key => key + 1)} />}
     {!loading && !error && workouts.length === 0 && <StateMessage kind="empty" icon={<ClipboardText size={26} weight="duotone" />} title="Nenhum treino criado" text="Escolha um aluno, monte a sequência de exercícios e atribua." action={<Link className="button" to="/workouts/new" state={fromHere}><Plus size={19} weight="bold" />Criar treino</Link>} />}
     {!loading && !error && workouts.length > 0 && <>
-      <div className="filter-chips" role="group" aria-label="Filtrar treinos">
-        {FILTERS.map(f => <button key={f.value} type="button" className={`filter-chip${filter === f.value ? ' active' : ''}`} aria-pressed={filter === f.value} onClick={() => setFilter(f.value)}>
-          {f.label}<span>{workouts.filter(f.test).length}</span>
-        </button>)}
-      </div>
+      <Segmented label="Filtrar treinos" value={filter} onChange={setFilter} options={FILTERS.map(f => ({ value: f.value, label: f.label, count: workouts.filter(f.test).length }))} />
       {visible.length === 0
-        ? <div className="home-student-list"><p className="inline-state">{filter === 'pending' ? 'Todos os treinos já foram concluídos ao menos uma vez.' : 'Nenhum treino concluído ainda.'}</p></div>
+        ? <div className="side-empty"><ClipboardText size={22} weight="duotone" aria-hidden="true" /><p>{filter === 'pending' ? 'Nenhum pendente: todos já foram concluídos ao menos uma vez.' : 'Nenhum treino concluído ainda.'}</p></div>
         : <WorkoutSummaryList workouts={visible} linkTo={w => `/workouts/${w.id}`} linkState={fromHere} showStudent showStatus />}
     </>}
   </section>

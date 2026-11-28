@@ -1,7 +1,7 @@
 import { ArrowRight, Barbell, CheckCircle } from '@phosphor-icons/react'
-import { Link } from 'react-router-dom'
 import { WorkoutSummary } from '../services/workouts'
 import { completionLabel, formatDate } from '../utils/format'
+import MorphLink from './MorphLink'
 
 type Props = {
   workouts: WorkoutSummary[]
@@ -23,7 +23,7 @@ export default function WorkoutSummaryList({ workouts, linkTo, linkState, showSt
   return <div className="home-student-list" role="list">
     {workouts.map(workout => {
       const done = workout.completionCount > 0
-      return <Link className={`home-student-row${showStatus ? ' with-status' : ''}`} to={linkTo(workout)} state={linkState} key={workout.id} role="listitem">
+      return <MorphLink className={`home-student-row workout-row${showStatus ? ' with-status' : ''}${done ? ' is-done' : ''}`} to={linkTo(workout)} state={{ ...(linkState as object | undefined), preview: workout }} key={workout.id} role="listitem">
         <span className={`workout-badge${done ? ' done' : ''}`} aria-hidden="true">
           {done ? <CheckCircle size={20} weight="duotone" /> : <Barbell size={20} weight="duotone" />}
         </span>
@@ -31,9 +31,9 @@ export default function WorkoutSummaryList({ workouts, linkTo, linkState, showSt
           <strong>{workout.name}</strong>
           <small>{showStudent ? `${workout.studentName} · ` : ''}{showStatus ? statusLine(workout) : completionLabel(workout.completionCount, workout.lastCompletedAt)}</small>
         </span>
-        {showStatus && <span className={`chip${done ? ' chip-done' : ''}`}>{done ? `${workout.completionCount}x` : 'Pendente'}</span>}
+        {showStatus && <span className={`chip${done ? ' chip-done' : ' chip-pending'}`}>{done ? <><CheckCircle size={12} weight="fill" aria-hidden="true" />{workout.completionCount}x</> : 'Pendente'}</span>}
         <ArrowRight size={18} aria-hidden="true" />
-      </Link>
+      </MorphLink>
     })}
   </div>
 }

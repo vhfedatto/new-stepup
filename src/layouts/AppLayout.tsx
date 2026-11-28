@@ -58,7 +58,8 @@ export default function AppLayout() {
     <Sidebar onLogout={handleLogout} />
     <div className={`app-frame${withBottomNav ? ' with-bottom-nav' : ''}`}>
       <AppHeader onLogout={handleLogout} />
-      <main className="app-main"><Outlet /></main>
+      {/* key por rota: cada tela entra com uma transição curta (desligada durante a expansão de card). */}
+      <main className="app-main"><div className="page" key={location.pathname}><Outlet /></div></main>
       <MobileBottomNav />
     </div>
   </div>

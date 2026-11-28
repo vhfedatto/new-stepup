@@ -1,26 +1,20 @@
-import { ArrowRight, Barbell, CheckCircle, Circle, ClipboardText, UserPlus, UsersThree } from '@phosphor-icons/react'
-import { ReactNode, useEffect, useState } from 'react'
+import { ArrowRight, Barbell, Check, CheckCircle, ClipboardText, Plus, UserPlus, UsersThree } from '@phosphor-icons/react'
+import { CSSProperties, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import MorphLink from '../components/MorphLink'
 import SectionHeader from '../components/SectionHeader'
 import StateMessage from '../components/StateMessage'
 import StudentAvatar from '../components/StudentAvatar'
-import WorkoutSummaryList from '../components/WorkoutSummaryList'
 import { Exercise, listExercises } from '../services/exercises'
 import { getSession } from '../services/session'
 import { listStudents, Student } from '../services/students'
 import { listWorkouts, statsByStudent, WorkoutSummary } from '../services/workouts'
-import { formatDate, plural } from '../utils/format'
+import { timeAgo } from '../utils/visual'
 
 type Data = { students: Student[]; workouts: WorkoutSummary[]; exercises: Exercise[] }
 
 const fromHome = { from: '/dashboard', fromLabel: 'Início' }
-
-function Shortcut({ to, icon, label, value }: { to: string; icon: ReactNode; label: string; value: ReactNode }) {
-  return <Link className="shortcut" to={to}>
-    <span className="shortcut-icon" aria-hidden="true">{icon}</span>
-    <span className="shortcut-copy"><strong>{value}</strong><small>{label}</small></span>
-  </Link>
-}
+const today = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
 
 /** Central de ações do personal: criar treino, alunos, exercícios e acompanhamento das conclusões. */
 export default function Dashboard() {
@@ -43,52 +37,52 @@ export default function Dashboard() {
 
   const stats = statsByStudent(data?.workouts ?? [])
   // Alunos sem treino primeiro: são o próximo passo do personal.
-  const students = [...(data?.students ?? [])].sort((a, b) => Number(stats.has(a.id)) - Number(stats.has(b.id))).slice(0, 4)
+  const students = [...(data?.students ?? [])].sort((a, b) => Number(stats.has(a.id)) - Number(stats.has(b.id))).slice(0, 10)
   const completed = (data?.workouts ?? [])
     .filter(w => w.lastCompletedAt)
     .sort((a, b) => (b.lastCompletedAt ?? '').localeCompare(a.lastCompletedAt ?? ''))
     .slice(0, 5)
+  const totalCompletions = (data?.workouts ?? []).reduce((sum, w) => sum + w.completionCount, 0)
   const count = (value: number | undefined) => (loading || value === undefined ? '–' : value)
 
   const steps = data ? [
-    { done: data.students.length > 0, label: 'Cadastrar um aluno', to: '/students/new' },
-    { done: data.exercises.length > 0, label: 'Cadastrar exercícios', to: '/exercises/new' },
-    { done: data.workouts.length > 0, label: 'Criar e atribuir o primeiro treino', to: '/workouts/new' },
+    { done: data.students.length > 0, label: 'Aluno', to: '/students/new', icon: <UsersThree size={18} weight="bold" /> },
+    { done: data.exercises.length > 0, label: 'Exercícios', to: '/exercises/new', icon: <Barbell size={18} weight="bold" /> },
+    { done: data.workouts.length > 0, label: 'Treino', to: '/workouts/new', icon: <ClipboardText size={18} weight="bold" /> },
   ] : []
   const setupPending = steps.some(step => !step.done)
+  const doneSteps = steps.filter(step => step.done).length
 
-  return <section className="home-page">
-    <header className="home-greeting">
+  return <section className="home-page dashboard">
+    <header className="dash-hero">
+      <svg className="hero-steps" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+        <path d="M10 112H48V84H86V56H124V28" />
+        <circle cx="142" cy="16" r="9" />
+      </svg>
+      <p className="hero-eyebrow">{today}</p>
       <h1>Olá, {firstName}</h1>
+      <nav className="dash-stats" aria-label="Resumo">
+        <Link to="/students"><strong>{count(data?.students.length)}</strong><span>alunos</span></Link>
+        <Link to="/workouts"><strong>{count(data?.workouts.length)}</strong><span>treinos ativos</span></Link>
+        <Link to="/workouts"><strong>{count(loading ? undefined : totalCompletions)}</strong><span>conclusões</span></Link>
+      </nav>
+      <div className="dash-actions">
+        <Link className="button hero-button" to="/workouts/new" state={fromHome}><Plus size={20} weight="bold" />Criar treino</Link>
+        <Link className="button hero-button ghost" to="/students/new"><UserPlus size={20} weight="bold" />Aluno</Link>
+        <Link className="button hero-button ghost" to="/exercises"><Barbell size={20} weight="bold" />Exercícios</Link>
+      </div>
     </header>
-
-    <div className="primary-actions">
-      <Link className="primary-action" to="/workouts/new" state={fromHome}>
-        <span className="primary-action-icon"><ClipboardText size={22} weight="bold" /></span>
-        <span><strong>Criar treino</strong><small>Escolha o aluno e os exercícios</small></span>
-        <ArrowRight className="primary-action-arrow" size={21} />
-      </Link>
-      <Link className="primary-action secondary-action" to="/students/new">
-        <span className="primary-action-icon"><UserPlus size={22} weight="bold" /></span>
-        <span><strong>Adicionar aluno</strong><small>Cadastro com login próprio</small></span>
-        <ArrowRight className="primary-action-arrow" size={21} />
-      </Link>
-    </div>
-
-    <nav className="shortcut-grid" aria-label="Atalhos">
-      <Shortcut to="/students" icon={<UsersThree size={20} weight="duotone" />} label="Alunos" value={count(data?.students.length)} />
-      <Shortcut to="/workouts" icon={<ClipboardText size={20} weight="duotone" />} label="Treinos ativos" value={count(data?.workouts.length)} />
-      <Shortcut to="/exercises" icon={<Barbell size={20} weight="duotone" />} label="Exercícios" value={count(data?.exercises.length)} />
-    </nav>
 
     {error && <div className="home-section"><StateMessage kind="error" text="Não foi possível carregar seus dados agora." onRetry={() => setReloadKey(key => key + 1)} /></div>}
 
-    {setupPending && <section className="home-section">
-      <SectionHeader title="Primeiros passos" />
-      <ol className="setup-steps">
+    {setupPending && <section className="home-section setup-module" aria-label="Primeiros passos">
+      <div className="setup-head"><strong>Primeiros passos</strong><span>{doneSteps}/3</span></div>
+      <ol className="setup-track" style={{ '--progress': doneSteps / 3 } as CSSProperties}>
         {steps.map(step => <li key={step.label} className={step.done ? 'done' : ''}>
-          {step.done ? <CheckCircle size={22} weight="fill" aria-hidden="true" /> : <Circle size={22} aria-hidden="true" />}
-          {step.done ? <span>{step.label}</span> : <Link to={step.to} state={fromHome}>{step.label}<ArrowRight size={16} aria-hidden="true" /></Link>}
+          {step.done
+            ? <span className="setup-node" aria-label={`${step.label}: feito`}><Check size={16} weight="bold" /></span>
+            : <Link className="setup-node" to={step.to} state={fromHome} aria-label={`${step.label}: cadastrar`}>{step.icon}</Link>}
+          <span className="setup-label" aria-hidden="true">{step.label}</span>
         </li>)}
       </ol>
     </section>}
@@ -96,30 +90,45 @@ export default function Dashboard() {
     {!error && <div className="home-layout">
       <section className="home-section home-primary-column">
         <SectionHeader title="Alunos" action={<Link className="section-link" to="/students">Ver todos <ArrowRight size={16} /></Link>} />
-        <div className="home-student-list">
-          {loading && <p className="inline-state">Carregando...</p>}
-          {!loading && !error && students.length === 0 && <p className="inline-state">Nenhum aluno cadastrado. <Link className="inline-link" to="/students/new">Adicionar aluno</Link></p>}
-          {!loading && students.map(student => {
+        {loading && <StateMessage kind="loading" text="Carregando alunos..." rows={1} />}
+        {!loading && students.length === 0 && <div className="side-empty"><UsersThree size={22} weight="duotone" aria-hidden="true" /><p>Nenhum aluno ainda. <Link className="inline-link" to="/students/new">Adicionar aluno</Link></p></div>}
+        {!loading && students.length > 0 && <ul className="student-rail stagger">
+          {students.map((student, index) => {
             const info = stats.get(student.id)
-            return <Link className="home-student-row" to={`/students/${student.id}`} state={fromHome} key={student.id}>
-              <StudentAvatar name={student.name} />
-              <span className="student-copy">
-                <strong>{student.name}</strong>
-                <small>{info ? `${plural(info.count, 'treino')}${info.lastCompletedAt ? ` · concluiu em ${formatDate(info.lastCompletedAt)}` : ''}` : student.email}</small>
-              </span>
-              {info ? <ArrowRight size={18} aria-hidden="true" /> : <span className="chip chip-warning">Sem treino</span>}
-            </Link>
+            const state = !info ? 'none' : info.lastCompletedAt ? 'active' : 'pending'
+            const label = !info ? 'sem treino' : info.lastCompletedAt ? `concluiu ${timeAgo(info.lastCompletedAt)}` : `${info.count} ${info.count === 1 ? 'treino' : 'treinos'}`
+            return <li key={student.id} style={{ '--i': index } as CSSProperties}>
+              <Link className={`rail-student ${state}`} to={`/students/${student.id}`} state={fromHome} aria-label={`${student.name}, ${label}`}>
+                <span className="rail-ring"><StudentAvatar name={student.name} /></span>
+                <strong>{student.name.split(' ')[0]}</strong>
+                <small>{label}</small>
+              </Link>
+            </li>
           })}
-        </div>
+          <li style={{ '--i': students.length } as CSSProperties}>
+            <Link className="rail-student add" to="/students/new" aria-label="Adicionar aluno">
+              <span className="rail-ring"><span className="student-avatar"><Plus size={20} weight="bold" /></span></span>
+              <strong>Novo</strong>
+              <small>aluno</small>
+            </Link>
+          </li>
+        </ul>}
       </section>
 
       <section className="home-section home-secondary-column">
         <SectionHeader title="Últimas conclusões" action={<Link className="section-link" to="/workouts">Treinos <ArrowRight size={16} /></Link>} />
-        {loading && <div className="home-student-list"><p className="inline-state">Carregando...</p></div>}
-        {!loading && !error && completed.length === 0 && <div className="home-student-list">
-          <p className="inline-state">{data?.workouts.length ? 'Quando um aluno concluir um treino, ele aparece aqui.' : 'Crie um treino para acompanhar as conclusões aqui.'}</p>
-        </div>}
-        {!loading && completed.length > 0 && <WorkoutSummaryList workouts={completed} linkTo={w => `/workouts/${w.id}`} linkState={fromHome} showStudent />}
+        {loading && <StateMessage kind="loading" text="Carregando conclusões..." rows={2} />}
+        {!loading && completed.length === 0 && <div className="side-empty"><CheckCircle size={22} weight="duotone" aria-hidden="true" /><p>{data?.workouts.length ? 'As conclusões dos alunos aparecem aqui.' : 'Crie um treino para acompanhar as conclusões.'}</p></div>}
+        {!loading && completed.length > 0 && <ol className="timeline activity stagger">
+          {completed.map((workout, index) => <li key={workout.id} style={{ '--i': index } as CSSProperties}>
+            <span className="timeline-dot" aria-hidden="true"><CheckCircle size={14} weight="fill" /></span>
+            <MorphLink className="timeline-link" to={`/workouts/${workout.id}`} state={{ ...fromHome, preview: workout }}>
+              <StudentAvatar name={workout.studentName} />
+              <span className="timeline-copy"><strong>{workout.name}</strong><small>{workout.studentName}</small></span>
+              <span className="timeline-when">{workout.lastCompletedAt && timeAgo(workout.lastCompletedAt)}</span>
+            </MorphLink>
+          </li>)}
+        </ol>}
       </section>
     </div>}
   </section>

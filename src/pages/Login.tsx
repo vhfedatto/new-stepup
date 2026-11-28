@@ -48,6 +48,10 @@ export default function Login() {
 
   return <main className="auth-shell">
     <section className="auth-visual">
+      <svg className="auth-steps" viewBox="0 0 400 300" aria-hidden="true" focusable="false">
+        <path d="M20 280H110V210H200V140H290V70" />
+        <circle cx="338" cy="44" r="22" />
+      </svg>
       <div className="auth-visual-content">
         <AppLogo link={false} />
         <h1>Evolução que se constrói em movimento.</h1>
