@@ -19,6 +19,10 @@ public interface WorkoutExecutionRepository extends JpaRepository<WorkoutExecuti
 
     long countByWorkoutId(Long workoutId);
 
+    /** Execuções em andamento de vários treinos (resumos das listagens, v0.1.9); o chamador já filtrou o dono. */
+    @EntityGraph(attributePaths = "exercises")
+    List<WorkoutExecution> findAllByWorkoutIdInAndStatus(Collection<Long> workoutIds, ExecutionStatus status);
+
     /** Conclusões detalhadas de um treino, mais recentes primeiro (visão do personal). */
     @EntityGraph(attributePaths = "exercises")
     List<WorkoutExecution> findAllByWorkoutIdAndStatusOrderByCompletedAtDesc(Long workoutId, ExecutionStatus status);

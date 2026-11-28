@@ -1,9 +1,10 @@
-import { Barbell, CheckCircle, ListNumbers, Play, StackSimple } from '@phosphor-icons/react'
+import { Barbell, ChartLineUp, CheckCircle, ListNumbers, Play, StackSimple } from '@phosphor-icons/react'
 import { CSSProperties, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import BackLink from '../components/BackLink'
 import CompleteAction from '../components/CompleteAction'
 import ExecutionExercise from '../components/ExecutionExercise'
+import RestTimer, { useRestTimer } from '../components/RestTimer'
 import SectionHeader from '../components/SectionHeader'
 import StateMessage from '../components/StateMessage'
 import SwapIcon from '../components/SwapIcon'
@@ -14,15 +15,27 @@ import {
   Execution, finishExecution, getExecution, getMyWorkout, listMyWorkouts, recordExercise, startExecution, undoExercise,
   WorkoutDetail, WorkoutSummary,
 } from '../services/workouts'
-import { formatDateTime } from '../utils/format'
+import { formatDateTime, plural } from '../utils/format'
 import { timeAgo } from '../utils/visual'
 
 const firstPending = (execution: Execution) => execution.exercises.find(item => !item.done)?.position ?? null
+
+const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+/** Duração real (início → conclusão), em minutos; só exibida quando as duas datas existem. */
+function duration(execution: Execution) {
+  if (!execution.completedAt) return null
+  const minutes = Math.round((new Date(execution.completedAt).getTime() - new Date(execution.startedAt).getTime()) / 60000)
+  if (!Number.isFinite(minutes) || minutes < 0) return null
+  if (minutes < 60) return `${Math.max(1, minutes)} min`
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`
+}
 
 /**
  * Treino na visão do aluno (STEP-16). Desde a v0.1.8 a execução é registrada exercício a exercício
  * (Iniciar → registrar cada um → Finalizar). Tudo fica no servidor: recarregar ou trocar de aparelho
  * retoma de onde parou. A finalização usa a mesma Idempotency-Key da conclusão (sem duplicar).
+ * v0.1.9: confirmação em um toque, exercício atual destacado, avanço automático e descanso opcional.
  */
 export default function MyWorkoutDetail() {
   const { id } = useParams<{ id: string }>()
@@ -42,6 +55,9 @@ export default function MyWorkoutDetail() {
   const [finished, setFinished] = useState<Execution | null>(null)
   const [finishError, setFinishError] = useState('')
   const inFlight = useRef(false)
+  const listRef = useRef<HTMLOListElement>(null)
+  const scrollTarget = useRef<number | null>(null)
+  const rest = useRestTimer(id ?? '')
 
   useEffect(() => {
     if (!id) return
@@ -52,13 +68,26 @@ export default function MyWorkoutDetail() {
         if (!active) return
         setWorkout(item)
         setExecution(current)
-        if (current) setOpen(firstPending(current))
+        if (current) {
+          // Retomando: leva o exercício atual para a tela (o cabeçalho do treino ocupa a primeira dobra no celular).
+          const position = firstPending(current)
+          if (position !== null && current.doneCount > 0) scrollTarget.current = position
+          setOpen(position)
+        }
         setSummary(existing => list.find(w => w.id === item.id) ?? existing)
       })
       .catch(err => { if (active) setError(errorMessage(err, 'Não foi possível carregar o treino.')) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [id])
+
+  // Depois de registrar, o próximo exercício entra na tela (sem pular a página se já estiver visível).
+  useEffect(() => {
+    if (scrollTarget.current === null || open !== scrollTarget.current) return
+    scrollTarget.current = null
+    const node = listRef.current?.querySelector<HTMLElement>(`[data-position="${open}"]`)
+    node?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' })
+  }, [open, execution])
 
   async function handleStart() {
     if (!id || inFlight.current) return
@@ -86,7 +115,9 @@ export default function MyWorkoutDetail() {
       const updated = await recordExercise(id, position, reps, note)
       setExecution(updated)
       // Próximo pendente abre sozinho; o registrado fecha mostrando o resumo.
-      setOpen(updated.exercises.find(item => !item.done && item.position > position)?.position ?? firstPending(updated))
+      const next = updated.exercises.find(item => !item.done && item.position > position)?.position ?? firstPending(updated)
+      scrollTarget.current = next
+      setOpen(next)
     } catch (err) {
       setItemError({ position, text: errorMessage(err, 'Não foi possível registrar. Tente novamente.') })
     } finally {
@@ -122,7 +153,8 @@ export default function MyWorkoutDetail() {
       setFinished(done)
       setExecution(done)
       setOpen(null)
-      if (!replayed) setSummary(current => current ? { ...current, completionCount: current.completionCount + 1, lastCompletedAt: done.completedAt } : current)
+      rest.skip()
+      if (!replayed) setSummary(current => current ? { ...current, completionCount: current.completionCount + 1, lastCompletedAt: done.completedAt, inProgress: null } : current)
     } catch (err) {
       // A chave pendente foi mantida: tentar de novo não gera conclusão duplicada.
       setFinishError(errorMessage(err, 'Não foi possível finalizar o treino. Tente novamente.'))
@@ -144,6 +176,11 @@ export default function MyWorkoutDetail() {
   const totalSets = workout?.exercises.reduce((sum, item) => sum + item.sets, 0)
   const running = execution && execution.status === 'IN_PROGRESS' ? execution : null
   const pending = running ? running.total - running.doneCount : 0
+  const currentPosition = running ? firstPending(running) : null
+  const currentItem = running?.exercises.find(item => item.position === currentPosition)
+  // O descanso sugerido é o do exercício aberto (ou o atual).
+  const focusItem = running?.exercises.find(item => item.position === open) ?? currentItem
+  const spent = finished ? duration(finished) : null
 
   return <section className="page-section">
     {back}
@@ -163,21 +200,27 @@ export default function MyWorkoutDetail() {
 
     {!loading && execution
       ? <section className="home-section">
-          <SectionHeader title={finished ? 'Treino registrado' : 'Registre cada exercício'} />
-          <div className="exec-progress" aria-live="polite">
-            <span>{execution.doneCount} de {execution.total} exercícios {finished ? 'registrados' : 'feitos'}</span>
+          <SectionHeader title={finished ? 'Treino registrado' : 'Execução do treino'} />
+          <div className={`exec-progress${finished ? ' complete' : ''}`}>
+            <div className="exec-progress-row" aria-live="polite">
+              <strong>{execution.doneCount} de {execution.total} exercícios {finished ? 'registrados' : 'feitos'}</strong>
+              {running && currentItem && <span className="exec-next">Agora: {currentItem.name}</span>}
+              {running && !currentItem && <span className="exec-next ready">Tudo registrado · finalize abaixo</span>}
+            </div>
             <span className="exec-progress-bar" aria-hidden="true"><span style={{ '--progress': execution.total ? execution.doneCount / execution.total : 0 } as CSSProperties} /></span>
-            {running && <small>Iniciado em {formatDateTime(running.startedAt)} · salvo a cada registro</small>}
+            {running && <small>Iniciado em {formatDateTime(running.startedAt)} · salvo no servidor a cada registro</small>}
           </div>
-          <ol className="exec-list">
-            {execution.exercises.map(item => <ExecutionExercise key={item.position} item={item}
-              open={!finished && open === item.position}
-              busy={savingPosition === item.position}
-              locked={!running || (savingPosition !== null && savingPosition !== item.position) || finishing}
-              error={itemError?.position === item.position ? itemError.text : ''}
-              onToggle={() => { if (!finished) setOpen(current => current === item.position ? null : item.position) }}
-              onRecord={(reps, note) => handleRecord(item.position, reps, note)}
-              onUndo={() => handleUndo(item.position)} />)}
+          <ol className="exec-list" ref={listRef}>
+            {execution.exercises.map((item, index) => <ExecutionExercise key={item.position} item={item} index={index + 1} total={execution.total}
+                open={!finished && open === item.position}
+                current={Boolean(running) && item.position === currentPosition}
+                readOnly={!running}
+                busy={savingPosition === item.position}
+                locked={!running || (savingPosition !== null && savingPosition !== item.position) || finishing}
+                error={itemError?.position === item.position ? itemError.text : ''}
+                onToggle={() => { if (!finished) setOpen(current => current === item.position ? null : item.position) }}
+                onRecord={(reps, note) => handleRecord(item.position, reps, note)}
+                onUndo={() => handleUndo(item.position)} />)}
           </ol>
         </section>
       : <section className="home-section">
@@ -185,7 +228,18 @@ export default function MyWorkoutDetail() {
           {workout ? <WorkoutExerciseList items={workout.exercises} /> : <StateMessage kind="loading" text="Carregando exercícios..." />}
         </section>}
 
+    {finished && <section className="finish-summary state-enter" aria-labelledby="finish-title">
+      <h2 id="finish-title">Resumo da sessão</h2>
+      <dl>
+        <div><dt>Exercícios</dt><dd>{finished.doneCount} de {finished.total}</dd></div>
+        <div><dt>Séries feitas</dt><dd>{finished.exercises.reduce((sum, item) => sum + (item.performedReps?.length ?? 0), 0)}</dd></div>
+        {spent && <div><dt>Duração</dt><dd>{spent}</dd></div>}
+      </dl>
+      <p className="field-hint">{plural(finished.exercises.filter(item => item.performedReps && (item.performedReps.length !== item.prescribedSets || item.performedReps.some(r => r !== item.prescribedReps))).length, 'exercício diferente', 'exercícios diferentes')} do prescrito.</p>
+    </section>}
+
     {workout && !loading && <section className="complete-panel" aria-live="polite">
+      <RestTimer timer={rest} suggested={focusItem?.prescribedRest ?? null} showSuggestion={Boolean(running && focusItem)} />
       {!execution && <>
         {startError && <p className="form-error" role="alert">{startError}</p>}
         <button className="complete-cta-button start" type="button" onClick={handleStart} disabled={starting || workout.exercises.length === 0} aria-busy={starting}>
@@ -198,7 +252,10 @@ export default function MyWorkoutDetail() {
         <CompleteAction busy={finishing} error={finishError} completedAt={finished?.completedAt ?? null} onComplete={handleFinish}
           label="Finalizar treino" disabled={pending > 0 || savingPosition !== null}
           hint={pending > 0 ? `Falta${pending > 1 ? 'm' : ''} ${pending} exercício${pending > 1 ? 's' : ''} para finalizar.` : undefined} />
-        {finished && <Link className="button secondary" to="/my-workouts">Voltar para meus treinos</Link>}
+        {finished && <div className="finish-links">
+          <Link className="button secondary" to="/my-workouts">Voltar para meus treinos</Link>
+          <Link className="button secondary" to="/my-evolution"><ChartLineUp size={17} weight="bold" />Ver evolução</Link>
+        </div>}
       </>}
     </section>}
   </section>

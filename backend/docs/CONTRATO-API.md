@@ -136,6 +136,12 @@ Resumo: `{ "id", "name", "active", "studentId", "studentName", "createdAt", "com
 (sem exercícios; use o detalhe). `completionCount` = quantas vezes o aluno concluiu; `lastCompletedAt` = última
 conclusão ou `null`. Serve para o acompanhamento do personal (STEP-21: "último treino concluído") e também
 aparece em `GET /me/workouts` para o aluno.
+
+**v0.1.9 (aditivo):** o resumo ganhou `inProgress`: `{ "startedAt", "doneCount", "total" }` quando há uma execução
+iniciada e não finalizada do treino, ou `null`. Vale para `GET /workouts`, `GET /students/{id}/workouts` e
+`GET /me/workouts` (mesmas regras de acesso). Calculado em lote (uma consulta para a lista). Clientes antigos podem
+ignorar o campo. `GET /me/evolution` e `GET /students/{id}/evolution` passaram a devolver até 30 exercícios em
+`exercises` (antes 8).
 ### Ciclo de vida do treino (v0.1.7)
 
 - **Ativo** (`active: true`): o aluno vê e conclui.

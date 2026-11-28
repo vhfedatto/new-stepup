@@ -39,7 +39,7 @@ public class EvolutionService {
 
     static final ZoneId DEFAULT_ZONE = ZoneId.of("America/Sao_Paulo");
     private static final int MAX_WEEKS = 52;
-    private static final int MAX_EXERCISES = 8;
+    private static final int MAX_EXERCISES = 30; // v0.1.9: o aluno escolhe/busca o exercício na tela (antes 8)
     private static final int RECENT = 10;
 
     private final WorkoutSessionRepository sessions;

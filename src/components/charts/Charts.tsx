@@ -84,7 +84,7 @@ function useActiveIndex(count: number) {
   return { active, setActive, onKeyDown }
 }
 
-const PAD = { top: 14, right: 14, bottom: 26, left: 40 }
+const PAD = { top: 24, right: 14, bottom: 26, left: 40 }
 
 /** Rótulos do eixo x sem colisão: no máximo ~1 a cada 72px, sempre com o último. */
 function xLabelIndexes(count: number, plotWidth: number) {
@@ -132,6 +132,8 @@ export function LineChart({ label, points, unit, categoryLabel, integer = false,
           <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} />
           <text x={PAD.left - 8} y={y(t)} dy="0.32em" textAnchor="end">{formatNumber(t)}</text>
         </g>)}
+        {/* Unidade do eixo y (v0.1.9), acima da escala. */}
+        <text className="chart-unit" x={PAD.left - 8} y={9} textAnchor="end">{unit}</text>
         {points.map((p, i) => labels.has(i) && <text key={p.key} className="chart-axis" x={x(i)} y={height - 8} textAnchor={points.length === 1 ? 'middle' : i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle'}>{p.label}</text>)}
         {current && active !== null && <line className="chart-crosshair" x1={x(active)} x2={x(active)} y1={PAD.top} y2={PAD.top + plotH} />}
         {points.length > 1 && <path className="chart-line" d={path} />}
@@ -182,6 +184,8 @@ export function BarChart({ label, points, unit, categoryLabel, height = 180, for
           <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} />
           <text x={PAD.left - 8} y={y(t)} dy="0.32em" textAnchor="end">{formatNumber(t)}</text>
         </g>)}
+        {/* Unidade do eixo y (v0.1.9), acima da escala. */}
+        <text className="chart-unit" x={PAD.left - 8} y={9} textAnchor="end">{unit}</text>
         {points.map((p, i) => {
           const cx = PAD.left + band * i + band / 2
           return <g key={p.key}>

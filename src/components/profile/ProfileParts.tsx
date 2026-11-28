@@ -158,21 +158,53 @@ export function MeasurementForm({ onSubmit, idPrefix }: { onSubmit: (data: Measu
   </form>
 }
 
+const authorOf = (item: Measurement, ownerId: number | null, ownerLabel: string) =>
+  item.recordedById === ownerId ? ownerLabel : `por ${item.recordedByName ?? 'personal'}`
+
+/** Diferença neutra em relação à medida anterior do mesmo tipo ("+0,5 kg", "−1 kg"); sem avaliação. */
+function delta(value: number, before: number | undefined, unit: string) {
+  if (before === undefined) return null
+  const diff = Math.round((value - before) * 10) / 10
+  if (diff === 0) return `igual à anterior`
+  return `${diff > 0 ? '+' : '−'}${formatNumber(Math.abs(diff))} ${unit} vs. anterior`
+}
+
+/**
+ * Situação da ficha (v0.1.9): quando foi a última medida e quem registrou, e a última alteração de
+ * objetivo/nascimento. Dados da API; nada é inferido.
+ */
+export function FichaStatus({ profile, measurements, ownerId, ownerLabel = 'pelo aluno' }: { profile: Profile; measurements: Measurement[]; ownerId: number | null; ownerLabel?: string }) {
+  const last = measurements[0]
+  return <p className="ficha-status">
+    {last
+      ? <>Última medida em <b>{formatDate(last.measuredAt)}</b>, registrada {authorOf(last, ownerId, ownerLabel)}.</>
+      : <>Nenhuma medida registrada ainda.</>}
+    {profile.updatedAt && <> Ficha alterada em {formatDateTime(profile.updatedAt)}{profile.updatedByName ? ` por ${profile.updatedByName}` : ''}.</>}
+  </p>
+}
+
 /** Histórico (mais recente primeiro) com autoria: o aluno sempre sabe quem registrou cada medida. */
 export function MeasurementHistory({ items, ownerId, ownerLabel = 'pelo aluno' }: { items: Measurement[]; ownerId: number | null; ownerLabel?: string }) {
   const [all, setAll] = useState(false)
   if (items.length === 0) return <div className="side-empty"><Scales size={22} weight="duotone" aria-hidden="true" /><p>Nenhuma medida registrada ainda.</p></div>
   const visible = all ? items : items.slice(0, 6)
+  // Medida anterior (mais antiga) do mesmo tipo, para a diferença neutra.
+  const previousOf = (index: number, kind: 'weightKg' | 'heightCm') => items.slice(index + 1).find(item => item[kind] != null)?.[kind] ?? undefined
   return <>
     <ul className="measure-list">
-      {visible.map(item => <li key={item.id}>
-        <span className="measure-date">{formatDate(item.measuredAt)}</span>
-        <span className="measure-values">
-          {item.weightKg != null && <b>{formatNumber(item.weightKg)} kg</b>}
-          {item.heightCm != null && <b>{formatNumber(item.heightCm)} cm</b>}
-        </span>
-        <small className="measure-author">{item.recordedById === ownerId ? ownerLabel : `por ${item.recordedByName ?? 'personal'}`}</small>
-      </li>)}
+      {visible.map((item, index) => {
+        const weightDelta = item.weightKg != null ? delta(item.weightKg, previousOf(index, 'weightKg'), 'kg') : null
+        const heightDelta = item.heightCm != null ? delta(item.heightCm, previousOf(index, 'heightCm'), 'cm') : null
+        return <li key={item.id}>
+          <span className="measure-date">{formatDate(item.measuredAt)}</span>
+          <span className="measure-values">
+            {item.weightKg != null && <b>{formatNumber(item.weightKg)} kg</b>}
+            {item.heightCm != null && <b>{formatNumber(item.heightCm)} cm</b>}
+            {(weightDelta || heightDelta) && <small className="measure-delta">{[weightDelta, heightDelta].filter(Boolean).join(' · ')}</small>}
+          </span>
+          <small className="measure-author">{authorOf(item, ownerId, ownerLabel)}</small>
+        </li>
+      })}
     </ul>
     {items.length > 6 && <button className="button secondary session-more" type="button" onClick={() => setAll(value => !value)}>{all ? 'Mostrar menos' : `Ver todas (${items.length})`}</button>}
   </>

@@ -33,6 +33,7 @@ class ExecutionIntegrationTest {
     private String student;
     private long workout;
     private long squat;
+    private long linkId;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -40,6 +41,7 @@ class ExecutionIntegrationTest {
         personal = api.newPersonal("Personal");
         Api.Created s = api.createStudent(personal, "Rafa Almeida", null);
         student = api.login(s.email());
+        linkId = s.linkId();
         squat = api.createExercise(personal, "Agachamento livre");
         long row = api.createExercise(personal, "Remada curvada");
         workout = api.createWorkout(personal, s.linkId(), "Treino A", new long[][]{{squat, 3, 12}, {row, 4, 10}});
@@ -171,6 +173,35 @@ class ExecutionIntegrationTest {
         api.call(get("/me/workouts/" + workout + "/execution"), student).andExpect(status().isNotFound());
         api.recordExercise(student, workout, 1, "[12,12,12]").andExpect(status().isNotFound());
         api.call(get("/me/workouts/" + workout + "/execution"), personal).andExpect(status().isForbidden());
+    }
+
+    /** v0.1.9: resumos de treino (aluno e personal) trazem a execução em andamento, sem chamada extra por treino. */
+    @Test
+    void resumos_trazemExecucaoEmAndamento_eSomemAoFinalizar() throws Exception {
+        api.call(get("/me/workouts"), student).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].inProgress").value(nullValue()));
+
+        api.call(post("/me/workouts/" + workout + "/execution"), student).andExpect(status().isCreated());
+        api.recordExercise(student, workout, 1, "[12,12,12]").andExpect(status().isOk());
+
+        api.call(get("/me/workouts"), student).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].inProgress.doneCount").value(1))
+                .andExpect(jsonPath("$[0].inProgress.total").value(2))
+                .andExpect(jsonPath("$[0].inProgress.startedAt").isString());
+        api.call(get("/students/" + linkId + "/workouts"), personal).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].inProgress.doneCount").value(1));
+        api.call(get("/workouts"), personal).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + workout + ")].inProgress.total", contains(2)));
+
+        // Outro personal não enxerga os treinos (nem o andamento) deste aluno.
+        String stranger = api.newPersonal("Outro");
+        api.call(get("/students/" + linkId + "/workouts"), stranger).andExpect(status().isNotFound());
+
+        api.recordExercise(student, workout, 2, "[10,10,10,10]").andExpect(status().isOk());
+        api.call(withKey(post("/me/workouts/" + workout + "/execution/finish"), UUID.randomUUID()), student).andExpect(status().isCreated());
+        api.call(get("/me/workouts"), student)
+                .andExpect(jsonPath("$[0].inProgress").value(nullValue()))
+                .andExpect(jsonPath("$[0].completionCount").value(1));
     }
 
     private void finishAll(String first, String second) throws Exception {

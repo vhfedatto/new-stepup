@@ -1,8 +1,9 @@
 import { ClipboardText, DotsThree, PencilSimple, Trash } from '@phosphor-icons/react'
 import { Link } from 'react-router-dom'
 import { Student } from '../services/students'
-import { StudentWorkoutStats } from '../services/workouts'
+import { RECENT_DAYS, StudentWorkoutStats, withoutRecentCompletion } from '../services/workouts'
 import { plural } from '../utils/format'
+import { timeAgo } from '../utils/visual'
 import { closeMenuOf } from './menu'
 import StudentAvatar from './StudentAvatar'
 
@@ -23,7 +24,19 @@ export default function StudentList({ students, onDelete, deletingId, stats }: S
       return <article className={`student-row${deletingId === student.id ? ' is-busy' : ''}`} key={student.id} role="listitem" aria-busy={deletingId === student.id}>
         <Link className="student-summary" to={`/students/${student.id}`}>
           <StudentAvatar name={student.name} />
-          <div className="student-copy"><h2>{student.name}</h2><p>{student.username ? `@${student.username} · ` : ''}{student.email}</p></div>
+          <div className="student-copy">
+            <h2>{student.name}</h2>
+            <p>{student.username ? `@${student.username} · ` : ''}{student.email}</p>
+            {/* Indicadores informativos (v0.1.9), só de dados reais dos treinos deste personal. */}
+            {info && <p className="student-activity">
+              {info.inProgress > 0
+                ? <span className="activity-tag running">Treino em andamento</span>
+                : withoutRecentCompletion(info.lastCompletedAt)
+                  ? <span className="activity-tag">{info.lastCompletedAt ? `Sem conclusão há ${RECENT_DAYS}+ dias` : 'Nenhuma conclusão ainda'}</span>
+                  : null}
+              {info.lastCompletedAt && <span>Último treino {timeAgo(info.lastCompletedAt)}</span>}
+            </p>}
+          </div>
         </Link>
         {stats && <span className={`chip${info ? '' : ' chip-warning'}`}>{info ? plural(info.count, 'treino') : 'Sem treino'}</span>}
         <details className="student-menu">

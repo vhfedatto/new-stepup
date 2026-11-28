@@ -1,29 +1,127 @@
-import { ClipboardText, LockSimple, PencilSimple, Plus } from '@phosphor-icons/react'
-import { useCallback, useEffect, useState } from 'react'
+import { CalendarBlank, ChartLineUp, CheckCircle, ClipboardText, Info, LockSimple, PencilSimple, Play, Plus, Scales } from '@phosphor-icons/react'
+import { ReactNode, useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import BackLink, { useBackTarget } from '../components/BackLink'
 import EvolutionView from '../components/EvolutionView'
 import FeedbackBanner, { useRouteFeedback } from '../components/FeedbackBanner'
-import { MeasurementForm, MeasurementHistory, ProfileForm, ProfileSummary } from '../components/profile/ProfileParts'
+import { FichaStatus, MeasurementForm, MeasurementHistory, ProfileForm, ProfileSummary } from '../components/profile/ProfileParts'
 import Segmented from '../components/Segmented'
 import SectionHeader from '../components/SectionHeader'
 import StateMessage from '../components/StateMessage'
 import StudentAvatar from '../components/StudentAvatar'
 import WorkoutSummaryList from '../components/WorkoutSummaryList'
 import { errorMessage } from '../services/api'
-import { EvolutionRange, getStudentEvolution } from '../services/evolution'
+import { Evolution, EvolutionRange, getStudentEvolution } from '../services/evolution'
 import { addStudentMeasurement, getStudentProfile, listStudentMeasurements, Measurement, PersonalProfile, updateStudentProfile } from '../services/profile'
 import { getStudentById, Student } from '../services/students'
-import { listStudentWorkouts, WorkoutSummary } from '../services/workouts'
-import { formatDate } from '../utils/format'
+import { listStudentWorkouts, RECENT_DAYS, withoutRecentCompletion, WorkoutSummary } from '../services/workouts'
+import { formatDate, formatDateTime, plural } from '../utils/format'
 import { timeAgo } from '../utils/visual'
+import { formatNumber } from '../components/charts/Charts'
 
-type Tab = 'workouts' | 'ficha' | 'evolution'
+type Tab = 'overview' | 'workouts' | 'evolution' | 'ficha'
 const TABS: { value: Tab; label: string }[] = [
+  { value: 'overview', label: 'Visão geral' },
   { value: 'workouts', label: 'Treinos' },
-  { value: 'ficha', label: 'Ficha' },
   { value: 'evolution', label: 'Evolução' },
+  { value: 'ficha', label: 'Ficha' },
 ]
+
+type Attention = { key: string; icon: ReactNode; title: string; text: string; to?: string; tab?: Tab }
+
+/**
+ * Visão geral (v0.1.9): pontos de atenção INFORMATIVOS, calculados só de registros reais (treinos deste
+ * personal com o aluno, evolução e ficha conforme a permissão). Não interpretam motivos: ausência de
+ * conclusão não é tratada como falta de disciplina nem como problema de saúde.
+ */
+function OverviewPanel({ student, workouts, onTab }: { student: Student; workouts: WorkoutSummary[]; onTab: (tab: Tab) => void }) {
+  const linkId = String(student.id)
+  const [evolution, setEvolution] = useState<Evolution | null>(null)
+  const [profile, setProfile] = useState<PersonalProfile | null>(null)
+  const [error, setError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    setError('')
+    Promise.all([getStudentEvolution(linkId, 'all'), getStudentProfile(linkId)])
+      .then(([evo, prof]) => { if (active) { setEvolution(evo); setProfile(prof) } })
+      .catch(err => { if (active) setError(errorMessage(err, 'Não foi possível carregar a visão geral.')) })
+    return () => { active = false }
+  }, [linkId, reloadKey])
+
+  if (error) return <StateMessage kind="error" text={error} onRetry={() => setReloadKey(key => key + 1)} />
+  if (!evolution || !profile) return <StateMessage kind="loading" text="Carregando visão geral..." rows={2} />
+
+  const { summary } = evolution
+  const items: Attention[] = []
+  for (const w of workouts) {
+    if (!w.inProgress) continue
+    items.push({
+      key: `run-${w.id}`, icon: <Play size={18} weight="fill" />, title: `Treino em andamento: ${w.name}`,
+      text: `${w.inProgress.doneCount} de ${plural(w.inProgress.total, 'exercício')} registrados · iniciado em ${formatDateTime(w.inProgress.startedAt)}`,
+      to: `/workouts/${w.id}`,
+    })
+  }
+  if (workouts.length === 0) items.push({ key: 'no-workout', icon: <ClipboardText size={18} weight="duotone" />, title: 'Nenhum treino ativo', text: 'Crie um treino para o aluno começar a registrar.' })
+  if (!summary.lastCompletedAt) {
+    if (workouts.length > 0) items.push({ key: 'never', icon: <CalendarBlank size={18} weight="duotone" />, title: 'Nenhum treino concluído ainda', text: 'Ainda não há conclusões nos treinos que você atribuiu.' })
+  } else if (withoutRecentCompletion(summary.lastCompletedAt)) {
+    items.push({ key: 'quiet', icon: <CalendarBlank size={18} weight="duotone" />, title: `Sem conclusões nos últimos ${RECENT_DAYS} dias`, text: `Última conclusão em ${formatDate(summary.lastCompletedAt)} (${timeAgo(summary.lastCompletedAt)}).`, tab: 'evolution' })
+  }
+  if (!profile.canViewMeasurements || !profile.profile) {
+    items.push({ key: 'locked', icon: <LockSimple size={18} weight="duotone" />, title: 'Medidas não liberadas', text: 'O aluno decide quem vê a ficha, em Perfil › Personais e permissões.' })
+  } else if (profile.profile.current.weightKg == null && profile.profile.current.heightCm == null) {
+    items.push({ key: 'no-measure', icon: <Scales size={18} weight="duotone" />, title: 'Ficha sem medidas', text: profile.canEditMeasurements ? 'Você pode registrar a primeira medida na seção Ficha.' : 'O aluno ainda não registrou peso ou altura.', tab: 'ficha' })
+  }
+  if (summary.detailedSessions < 2) {
+    items.push({ key: 'history', icon: <ChartLineUp size={18} weight="duotone" />, title: 'Histórico insuficiente para comparação', text: `${plural(summary.detailedSessions, 'treino registrado', 'treinos registrados')} por exercício; a comparação entre sessões aparece a partir de 2.` })
+  }
+
+  const current = profile.profile?.current
+  const fromHere = { from: `/students/${student.id}`, fromLabel: 'Perfil do aluno' }
+  return <>
+    <dl className="evo-stats overview-stats">
+      <div><dt><CheckCircle size={16} weight="bold" aria-hidden="true" />Treinos concluídos</dt><dd>{summary.totalCompletedSessions}</dd><small>com você, desde o início</small></div>
+      <div><dt><CalendarBlank size={16} weight="bold" aria-hidden="true" />Último treino</dt><dd className="small">{summary.lastCompletedAt ? timeAgo(summary.lastCompletedAt) : '—'}</dd><small>{summary.lastCompletedAt ? formatDate(summary.lastCompletedAt) : 'nenhum ainda'}</small></div>
+      <div><dt><ChartLineUp size={16} weight="bold" aria-hidden="true" />Treinos detalhados</dt><dd>{summary.detailedSessions}</dd><small>{plural(summary.exercisesPerformed, 'exercício registrado', 'exercícios registrados')}</small></div>
+      <div><dt><Scales size={16} weight="bold" aria-hidden="true" />Peso atual</dt><dd>{current?.weightKg != null ? <>{formatNumber(current.weightKg)}<span className="unit"> kg</span></> : '—'}</dd><small>{!profile.canViewMeasurements ? 'sem permissão' : current?.weightMeasuredAt ? `medido em ${formatDate(current.weightMeasuredAt)}` : 'sem medida'}</small></div>
+    </dl>
+
+    <section className="evo-card" aria-labelledby="attention-title">
+      <div className="section-header"><h2 id="attention-title">Pontos de atenção</h2></div>
+      {items.length === 0
+        ? <div className="side-empty"><CheckCircle size={22} weight="duotone" aria-hidden="true" /><p>Nenhum ponto de atenção nos dados disponíveis.</p></div>
+        : <ul className="attention-list">
+            {items.map(item => {
+              const body = <><span className="attention-icon" aria-hidden="true">{item.icon}</span><span className="attention-copy"><strong>{item.title}</strong><small>{item.text}</small></span></>
+              const tab = item.tab
+              return <li key={item.key}>
+                {item.to ? <Link className="attention-item" to={item.to} state={fromHere}>{body}</Link>
+                  : tab ? <button className="attention-item" type="button" onClick={() => onTab(tab)}>{body}</button>
+                  : <div className="attention-item">{body}</div>}
+              </li>
+            })}
+          </ul>}
+      <p className="field-hint attention-hint"><Info size={14} weight="bold" aria-hidden="true" /> Indicadores informativos, só a partir dos registros no StepUp. A ausência de registro não indica o motivo.</p>
+    </section>
+
+    <section className="evo-card">
+      <SectionHeader title="Últimas conclusões" action={<button className="section-link" type="button" onClick={() => onTab('evolution')}>Ver evolução</button>} />
+      {evolution.recentSessions.length === 0
+        ? <div className="side-empty"><CalendarBlank size={22} weight="duotone" aria-hidden="true" /><p>Nenhum treino concluído ainda.</p></div>
+        : <ol className="timeline">
+            {evolution.recentSessions.slice(0, 3).map(session => <li key={session.sessionId}>
+              <span className="timeline-dot" aria-hidden="true"><CheckCircle size={14} weight="fill" /></span>
+              <span className="timeline-copy">
+                <strong>{session.workoutName}</strong>
+                <small>{formatDateTime(session.completedAt)} · {session.detailed ? `${session.exercisesDone} de ${session.exercisesTotal} exercícios registrados` : 'concluído sem detalhe por exercício'}</small>
+              </span>
+            </li>)}
+          </ol>}
+    </section>
+  </>
+}
 
 /**
  * Ficha do aluno pela ótica do personal (v0.1.8). Tudo passa pelas permissões do vínculo, decididas pelo
@@ -57,6 +155,7 @@ function FichaPanel({ linkId }: { linkId: string }) {
     <section className="evo-card">
       <SectionHeader title="Ficha" action={<span className={`chip${data.canEditMeasurements ? ' chip-done' : ''}`}>{data.canEditMeasurements ? 'Pode editar' : 'Somente leitura'}</span>} />
       <ProfileSummary profile={profile} />
+      <FichaStatus profile={profile} measurements={measurements} ownerId={profile.userId} />
       {data.canEditMeasurements
         ? <ProfileForm idPrefix="student" profile={profile} onSave={async input => { setData(await updateStudentProfile(linkId, input)) }} />
         : <p className="field-hint">O aluno permitiu só a visualização. Para registrar medidas, ele precisa liberar a edição.</p>}
@@ -87,7 +186,8 @@ export default function StudentDetail() {
   const [params, setParams] = useSearchParams()
   // Trocar de aba mantém a origem do "Voltar" (state da navegação).
   const fromHereState = useLocation().state
-  const tab = (TABS.some(t => t.value === params.get('tab')) ? params.get('tab') : 'workouts') as Tab
+  const tab = (TABS.some(t => t.value === params.get('tab')) ? params.get('tab') : 'overview') as Tab
+  const changeTab = (value: Tab) => setParams(value === 'overview' ? {} : { tab: value }, { replace: true, state: fromHereState })
   const loadEvolution = useCallback((range: EvolutionRange) => getStudentEvolution(id ?? '', range), [id])
 
   useEffect(() => {
@@ -133,8 +233,9 @@ export default function StudentDetail() {
 
     <Link className="button page-cta" to={createWorkoutPath} state={fromHere}><Plus size={19} weight="bold" />Criar treino para este aluno</Link>
 
-    <div className="detail-tabs"><Segmented label="Seções do aluno" options={TABS} value={tab} onChange={value => setParams(value === 'workouts' ? {} : { tab: value }, { replace: true, state: fromHereState })} /></div>
+    <div className="detail-tabs"><Segmented label="Seções do aluno" options={TABS} value={tab} onChange={changeTab} /></div>
 
+    {tab === 'overview' && <section className="home-section"><OverviewPanel student={student} workouts={workouts} onTab={changeTab} /></section>}
     {tab === 'workouts' && <section className="home-section">
       <SectionHeader title="Treinos" />
       {workouts.length === 0

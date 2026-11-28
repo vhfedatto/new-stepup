@@ -36,7 +36,8 @@ export default function WorkoutSummaryList({ workouts, linkTo, linkState, showSt
           <small>{showStudent ? `${workout.studentName} · ` : ''}{showStatus ? statusLine(workout) : completionLabel(workout.completionCount, workout.lastCompletedAt)}</small>
         </span>
         {showStatus && !workout.active && <span className="chip chip-archived">Arquivado</span>}
-        {showStatus && workout.active && <span className={`chip${done ? ' chip-done' : ' chip-pending'}`}>{done ? <><CheckCircle size={12} weight="fill" aria-hidden="true" />{workout.completionCount}x</> : 'Pendente'}</span>}
+        {showStatus && workout.active && workout.inProgress && <span className="chip chip-current">Em andamento {workout.inProgress.doneCount}/{workout.inProgress.total}</span>}
+        {showStatus && workout.active && !workout.inProgress && <span className={`chip${done ? ' chip-done' : ' chip-pending'}`}>{done ? <><CheckCircle size={12} weight="fill" aria-hidden="true" />{workout.completionCount}x</> : 'Pendente'}</span>}
         <ArrowRight size={18} aria-hidden="true" />
       </Link>
     })}

@@ -1,7 +1,7 @@
 import { Bell, Check, UserPlus, UsersThree, X } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState } from 'react'
 import FeedbackBanner, { Feedback } from '../components/FeedbackBanner'
-import { MeasurementForm, MeasurementHistory, ProfileForm, ProfileSummary } from '../components/profile/ProfileParts'
+import { FichaStatus, MeasurementForm, MeasurementHistory, ProfileForm, ProfileSummary } from '../components/profile/ProfileParts'
 import SectionHeader from '../components/SectionHeader'
 import StateMessage from '../components/StateMessage'
 import StudentAvatar from '../components/StudentAvatar'
@@ -116,6 +116,14 @@ export default function MyProfile() {
     <section className="home-section evo-card">
       <SectionHeader title="Ficha" />
       <ProfileSummary profile={profile} />
+      <FichaStatus profile={profile} measurements={measurements} ownerId={profile.userId} ownerLabel="por você" />
+      {links.length > 0 && <p className="ficha-access">
+        <span>Acesso às medidas:</span>
+        {links.map(link => <span key={link.id} className={`chip${link.canEditMeasurements ? ' chip-done' : link.canViewMeasurements ? '' : ' chip-muted'}`}>
+          {link.personal.name ?? 'Personal'} · {link.canEditMeasurements ? 'vê e registra' : link.canViewMeasurements ? 'só vê' : 'sem acesso'}
+        </span>)}
+        <a className="section-link" href="#links-title">Alterar</a>
+      </p>}
       <ProfileForm idPrefix="me" profile={profile} onSave={async data => { setProfile(await updateMyProfile(data)) }} />
     </section>
 

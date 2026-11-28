@@ -9,7 +9,9 @@ import StateMessage from '../components/StateMessage'
 import StudentList from '../components/StudentList'
 import { errorMessage } from '../services/api'
 import { deleteStudent, listStudents, Student } from '../services/students'
-import { listWorkouts, statsByStudent, StudentWorkoutStats } from '../services/workouts'
+import { listWorkouts, RECENT_DAYS, statsByStudent, StudentWorkoutStats, withoutRecentCompletion } from '../services/workouts'
+
+type ActivityFilter = 'all' | 'running' | 'quiet'
 
 export default function Students() {
   const [students, setStudents] = useState<Student[]>([])
@@ -18,6 +20,7 @@ export default function Students() {
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
   const [query, setQuery] = useState('')
+  const [activity, setActivity] = useState<ActivityFilter>('all')
   const [feedback, setFeedback] = useRouteFeedback()
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [confirm, confirmDialog] = useConfirm()
@@ -64,7 +67,19 @@ export default function Students() {
     }
   }
 
-  const visible = students.filter(student => matches(query, student.name, student.email, student.username ?? ''))
+  // Filtros de acompanhamento (v0.1.9): só alunos com treino ativo entram em "sem conclusão recente".
+  const isRunning = (student: Student) => (stats?.get(student.id)?.inProgress ?? 0) > 0
+  const isQuiet = (student: Student) => {
+    const info = stats?.get(student.id)
+    return Boolean(info) && !isRunning(student) && withoutRecentCompletion(info?.lastCompletedAt ?? null)
+  }
+  const byActivity = (student: Student) => activity === 'all' || (activity === 'running' ? isRunning(student) : isQuiet(student))
+  const visible = students.filter(student => byActivity(student) && matches(query, student.name, student.email, student.username ?? ''))
+  const filters: { value: ActivityFilter; label: string; count: number }[] = [
+    { value: 'all', label: 'Todos', count: students.length },
+    { value: 'running', label: 'Treino em andamento', count: students.filter(isRunning).length },
+    { value: 'quiet', label: `Sem conclusão em ${RECENT_DAYS} dias`, count: students.filter(isQuiet).length },
+  ]
 
   return <section className="students-page">
     <PageHeader title="Alunos" action={<div className="page-header-actions">
@@ -77,8 +92,13 @@ export default function Students() {
     {!loading && !error && students.length === 0 && <StateMessage kind="empty" icon={<UsersThree size={26} weight="duotone" />} title="Nenhum aluno cadastrado" text="Cadastre um aluno ou vincule quem já tem conta no StepUp pelo @username." action={<div className="state-actions"><Link className="button" to="/students/new"><Plus size={19} weight="bold" />Adicionar aluno</Link><Link className="button secondary" to="/students/link"><At size={18} weight="bold" />Vincular por @</Link></div>} />}
     {!loading && !error && students.length > 0 && <>
       {students.length > 3 && <SearchField value={query} onChange={setQuery} label="Buscar aluno" placeholder="Buscar por nome, @ ou e-mail" />}
+      {stats && <div className="filter-chips" role="group" aria-label="Filtrar por atividade">
+        {filters.map(filter => <button key={filter.value} type="button" className={`filter-chip${activity === filter.value ? ' active' : ''}`} aria-pressed={activity === filter.value} onClick={() => setActivity(filter.value)}>
+          {filter.label}<span>{filter.count}</span>
+        </button>)}
+      </div>}
       {visible.length === 0
-        ? <div className="home-student-list"><p className="inline-state">Nenhum aluno encontrado para “{query}”.</p></div>
+        ? <div className="home-student-list"><p className="inline-state">{query ? `Nenhum aluno encontrado para “${query}”.` : activity === 'running' ? 'Nenhum aluno com treino em andamento agora.' : `Todos os alunos com treino ativo concluíram algum nos últimos ${RECENT_DAYS} dias.`}</p></div>
         : <StudentList students={visible} onDelete={handleDelete} deletingId={deletingId} stats={stats} />}
     </>}
     {confirmDialog}

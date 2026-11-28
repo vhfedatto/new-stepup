@@ -139,7 +139,8 @@ test.describe('v0.1.8 — ficha, vínculo e evolução', () => {
     await expect(student.getByRole('heading', { name: workoutName })).toBeVisible()
     await student.getByRole('button', { name: 'Iniciar treino' }).click()
 
-    // Primeiro exercício aberto, preenchido com o prescrito; a série 2 rendeu 8 reps.
+    // Primeiro exercício aberto; "ajustar" mostra as séries preenchidas com o prescrito; a série 2 rendeu 8 reps.
+    await student.getByRole('button', { name: 'Fiz diferente · ajustar' }).click()
     await expect(student.getByLabel('Série 1')).toHaveValue('10')
     await student.getByLabel('Série 2').fill('8')
     await student.getByRole('button', { name: 'Registrar exercício' }).click()
@@ -162,7 +163,10 @@ test.describe('v0.1.8 — ficha, vínculo e evolução', () => {
     await expect(stat(student, 'Treinos concluídos')).toHaveText('1')
     await expect(student.getByRole('img', { name: /Treinos concluídos por semana/ })).toBeVisible()
     await expect(student.getByLabel('Exercício')).toBeVisible()
-    await expect(student.getByRole('img', { name: /Total de repetições de Agachamento E2E/ })).toBeVisible()
+    // Um registro só: mostra o registro (sem gráfico nem comparação inventada; v0.1.9).
+    await expect(student.locator('.evo-compare')).toContainText('Único registro')
+    await expect(student.locator('.evo-compare')).toContainText('10 · 8 · 10')
+    await expect(student.getByRole('img', { name: /Total de repetições de Agachamento E2E/ })).toHaveCount(0)
     await expect(stat(student, 'Peso atual')).toHaveText('80 kg')
     await student.getByRole('button', { name: '30 dias' }).click()
     await expect(student.getByRole('button', { name: '30 dias' })).toHaveAttribute('aria-pressed', 'true')

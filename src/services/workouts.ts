@@ -9,6 +9,8 @@ export interface WorkoutSummary {
   createdAt: string
   completionCount: number
   lastCompletedAt: string | null
+  /** v0.1.9: execução iniciada e não finalizada (null/ausente = nenhuma). Vem da API, junto da lista. */
+  inProgress?: { startedAt: string; doneCount: number; total: number } | null
 }
 
 export interface WorkoutItem {
@@ -97,19 +99,30 @@ export function deleteWorkoutPermanently(id: number | string) {
   return apiRequest<void>(`/workouts/${id}/permanent`, { method: 'DELETE' })
 }
 
-export type StudentWorkoutStats = { count: number; completions: number; lastCompletedAt: string | null }
+export type StudentWorkoutStats = { count: number; completions: number; lastCompletedAt: string | null; inProgress: number }
 
 /** Agrupa os resumos de GET /workouts por aluno (só dados reais da API, sem chamadas extras). */
 export function statsByStudent(workouts: WorkoutSummary[]) {
   const stats = new Map<number, StudentWorkoutStats>()
   for (const workout of workouts) {
-    const current = stats.get(workout.studentId) ?? { count: 0, completions: 0, lastCompletedAt: null }
+    const current = stats.get(workout.studentId) ?? { count: 0, completions: 0, lastCompletedAt: null, inProgress: 0 }
     current.count += 1
+    if (workout.inProgress) current.inProgress += 1
     current.completions += workout.completionCount
     if (workout.lastCompletedAt && (!current.lastCompletedAt || workout.lastCompletedAt > current.lastCompletedAt)) current.lastCompletedAt = workout.lastCompletedAt
     stats.set(workout.studentId, current)
   }
   return stats
+}
+
+/**
+ * Janela dos indicadores de acompanhamento do personal (v0.1.9): "sem conclusão nos últimos 14 dias".
+ * Informativo: não indica motivo (férias, lesão, outro personal...).
+ */
+export const RECENT_DAYS = 14
+
+export function withoutRecentCompletion(lastCompletedAt: string | null, now = Date.now()) {
+  return !lastCompletedAt || now - new Date(lastCompletedAt).getTime() > RECENT_DAYS * 86_400_000
 }
 
 // ---------------------------------------------------------------- aluno

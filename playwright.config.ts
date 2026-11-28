@@ -19,6 +19,10 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? (target === 'dev' ? 'http://1
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,
+  // v0.1.9: um worker. Todos os testes usam a MESMA API/banco local; com 3 arquivos, 3 navegadores frios em
+  // paralelo saturavam a máquina e estouravam esperas na primeira tela (a API aquecida responde em ~20 ms).
+  // Serializar é mais estável que aumentar timeouts.
+  workers: 1,
   reporter: 'list',
   use: {
     baseURL,
