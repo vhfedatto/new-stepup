@@ -133,8 +133,9 @@ test.describe('STEP-18 — fluxo principal Front → API → Banco', () => {
 
     const editedStudentRow = page.locator('article.student-row').filter({ hasText: editedStudentName })
     await editedStudentRow.locator('summary').click()
-    page.once('dialog', dialog => dialog.accept())
     await editedStudentRow.getByRole('button', { name: 'Excluir' }).click()
+    // Confirmação no modal da aplicação (substituiu o window.confirm na v0.1.3).
+    await page.getByRole('dialog').getByRole('button', { name: 'Excluir aluno' }).click()
     await expect(editedStudentRow).toHaveCount(0)
 
     await page.goto('/exercises/new')
@@ -153,8 +154,9 @@ test.describe('STEP-18 — fluxo principal Front → API → Banco', () => {
 
     const editedExerciseRow = page.locator('article.student-row').filter({ hasText: editedExerciseName })
     await editedExerciseRow.locator('summary').click()
-    page.once('dialog', dialog => dialog.accept())
     await editedExerciseRow.getByRole('button', { name: 'Excluir' }).click()
+    // Confirmação no modal da aplicação (substituiu o window.confirm na v0.1.3).
+    await page.getByRole('dialog').getByRole('button', { name: 'Excluir exercício' }).click()
     await expect(editedExerciseRow).toHaveCount(0)
   })
 })

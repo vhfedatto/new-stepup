@@ -2,7 +2,9 @@ import { CheckCircle } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import BackLink, { useBackTarget } from '../components/BackLink'
+import { useConfirm } from '../components/ConfirmDialog'
 import FeedbackBanner, { useRouteFeedback } from '../components/FeedbackBanner'
+import StateMessage from '../components/StateMessage'
 import StudentAvatar from '../components/StudentAvatar'
 import SectionHeader from '../components/SectionHeader'
 import WorkoutExerciseList from '../components/WorkoutExerciseList'
@@ -19,22 +21,28 @@ export default function WorkoutDetailPage() {
   const [sessions, setSessions] = useState<WorkoutSession[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
   const [feedback, setFeedback] = useRouteFeedback()
   const [deleting, setDeleting] = useState(false)
   const [showAllSessions, setShowAllSessions] = useState(false)
+  const [confirm, confirmDialog] = useConfirm()
 
   useEffect(() => {
     if (!id) return
     let active = true
+    setLoading(true)
+    setError('')
     Promise.all([getWorkout(id), listWorkoutSessions(id)])
       .then(([item, list]) => { if (active) { setWorkout(item); setSessions(list) } })
       .catch(err => { if (active) setError(errorMessage(err, 'Não foi possível carregar o treino.')) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [id])
+  }, [id, reloadKey])
 
   async function handleDeactivate() {
-    if (!workout || !window.confirm(`Desativar o treino ${workout.name}? O aluno deixa de vê-lo; o histórico de conclusões continua disponível.`)) return
+    if (!workout || deleting) return
+    const confirmed = await confirm({ title: `Desativar ${workout.name}?`, message: 'O aluno deixa de ver este treino. O histórico de conclusões continua disponível.', confirmLabel: 'Desativar treino', tone: 'danger' })
+    if (!confirmed) return
     setDeleting(true)
     setFeedback(null)
     try {
@@ -47,8 +55,8 @@ export default function WorkoutDetailPage() {
     }
   }
 
-  if (loading) return <section className="page-section"><div className="state-message"><p>Carregando treino...</p></div></section>
-  if (error || !workout) return <section className="page-section"><BackLink {...back} /><div className="state-message error-state" role="alert"><p>{error || 'Treino não encontrado.'}</p></div></section>
+  if (loading) return <section className="page-section"><StateMessage kind="loading" text="Carregando treino..." /></section>
+  if (error || !workout) return <section className="page-section"><BackLink {...back} /><StateMessage kind="error" text={error || 'Treino não encontrado.'} onRetry={() => setReloadKey(key => key + 1)} /></section>
 
   const visibleSessions = showAllSessions ? sessions : sessions.slice(0, 5)
 
@@ -90,7 +98,8 @@ export default function WorkoutDetailPage() {
 
     {workout.active && <section className="danger-zone">
       <p>Desativar remove o treino da lista do aluno. O histórico de conclusões continua disponível.</p>
-      <button className="button secondary danger-text" type="button" onClick={handleDeactivate} disabled={deleting}>{deleting ? 'Desativando...' : 'Desativar treino'}</button>
+      <button className="button secondary danger-text" type="button" onClick={handleDeactivate} disabled={deleting}>{deleting && <span className="spinner" aria-hidden="true" />}{deleting ? 'Desativando...' : 'Desativar treino'}</button>
     </section>}
+    {confirmDialog}
   </section>
 }

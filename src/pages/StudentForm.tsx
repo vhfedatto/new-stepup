@@ -29,13 +29,13 @@ export default function StudentFormPage() {
   async function handleSubmit(values: StudentInput) {
     if (id) {
       await updateStudent(id, values)
-      navigate(back.to, { state: { feedback: 'Aluno atualizado com sucesso.' } })
+      navigate(back.to, { state: { feedback: 'Aluno atualizado.' } })
       return
     }
     const created = await createStudent(values)
     // Próximo passo do fluxo: atribuir um treino ao aluno recém-cadastrado.
     navigate('/students', { state: { feedback: {
-      text: 'Aluno cadastrado com sucesso.',
+      text: 'Aluno cadastrado. Que tal criar o primeiro treino?',
       action: { to: `/workouts/new?studentId=${created.id}`, label: 'Criar treino', state: { from: '/students', fromLabel: 'Alunos' } },
     } } })
   }

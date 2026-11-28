@@ -30,7 +30,7 @@ const FALLBACK_MESSAGES: Record<number, string> = {
   0: 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.',
   401: 'Sua sessão expirou. Entre novamente.',
   403: 'Você não tem acesso a esta área.',
-  404: 'Registro não encontrado.',
+  404: 'Registro não encontrado. Ele pode ter sido removido.',
   409: 'Já existe um registro com esses dados.',
 }
 
@@ -57,10 +57,20 @@ export async function apiFetch(path: string, { method = 'GET', body, headers = {
     clearSession()
     window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
   }
-  const message = response.status >= 500
-    ? 'Ocorreu um erro no servidor. Tente novamente em instantes.'
-    : payload?.message || FALLBACK_MESSAGES[response.status] || 'Não foi possível concluir a operação.'
-  throw new ApiError(response.status, message, payload?.fieldErrors ?? {})
+  const fieldErrors = payload?.fieldErrors ?? {}
+  throw new ApiError(response.status, friendlyMessage(response.status, payload?.message, Object.keys(fieldErrors).length > 0, auth), fieldErrors)
+}
+
+/**
+ * Mensagens curtas e humanas por tipo de falha. Textos da API só aparecem quando já são escritos
+ * para o usuário (conflitos de cadastro); detalhes técnicos (ids, nomes de parâmetros) ficam de fora.
+ */
+function friendlyMessage(status: number, apiMessage: string | undefined, hasFieldErrors: boolean, auth: boolean) {
+  if (status >= 500) return 'Ocorreu um erro no servidor. Tente novamente em instantes.'
+  if (status === 400) return hasFieldErrors ? 'Revise os campos destacados.' : 'Os dados enviados não são válidos. Revise e tente novamente.'
+  if (status === 401) return auth ? FALLBACK_MESSAGES[401] : 'E-mail ou senha incorretos.'
+  if (status === 409) return apiMessage || FALLBACK_MESSAGES[409]
+  return FALLBACK_MESSAGES[status] || 'Não foi possível concluir a operação. Tente novamente.'
 }
 
 /** Chamada JSON comum. 204 devolve undefined. */

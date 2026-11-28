@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import BackLink from '../components/BackLink'
 import SectionHeader from '../components/SectionHeader'
+import StateMessage from '../components/StateMessage'
 import WorkoutExerciseList from '../components/WorkoutExerciseList'
 import { errorMessage } from '../services/api'
 import { completeWorkout, getMyWorkout, listMyWorkouts, WorkoutDetail, WorkoutSession, WorkoutSummary } from '../services/workouts'
@@ -57,8 +58,8 @@ export default function MyWorkoutDetail() {
 
   const back = <BackLink to="/my-workouts" label="Meus treinos" />
 
-  if (loading) return <section className="page-section"><div className="state-message"><p>Carregando treino...</p></div></section>
-  if (error || !workout) return <section className="page-section">{back}<div className="state-message error-state" role="alert"><p>{error || 'Treino não encontrado.'}</p></div></section>
+  if (loading) return <section className="page-section"><StateMessage kind="loading" text="Carregando treino..." /></section>
+  if (error || !workout) return <section className="page-section">{back}<StateMessage kind="error" text={error || 'Treino não encontrado.'} /></section>
 
   return <section className="page-section">
     {back}

@@ -1,7 +1,8 @@
-import { ArrowRight, Barbell, CheckCircle } from '@phosphor-icons/react'
+import { ArrowRight, Barbell, CheckCircle, ListChecks } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import SectionHeader from '../components/SectionHeader'
+import StateMessage from '../components/StateMessage'
 import WorkoutCard, { exercisePreview } from '../components/WorkoutCard'
 import { errorMessage } from '../services/api'
 import { getSession } from '../services/session'
@@ -25,10 +26,13 @@ export default function MyWorkouts() {
   const [details, setDetails] = useState<Record<number, WorkoutDetail | null>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
   const firstName = getSession()?.user.name.split(' ')[0] ?? ''
 
   useEffect(() => {
     let active = true
+    setLoading(true)
+    setError('')
     listMyWorkouts()
       .then(items => {
         if (!active) return
@@ -42,7 +46,7 @@ export default function MyWorkouts() {
       .catch(err => { if (active) setError(errorMessage(err, 'Não foi possível carregar seus treinos.')) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [])
+  }, [reloadKey])
 
   const next = workouts.length > 0 ? nextWorkout(workouts) : undefined
   const nextDetail = next ? details[next.id] : undefined
@@ -67,8 +71,8 @@ export default function MyWorkouts() {
     <section className="home-section">
       <SectionHeader title="Meus treinos" />
       {loading && <div className="workout-card-list" aria-busy="true">{[0, 1].map(i => <div className="workout-card skeleton" key={i} />)}</div>}
-      {!loading && error && <div className="state-message error-state" role="alert"><p>{error}</p></div>}
-      {!loading && !error && workouts.length === 0 && <div className="state-message"><h2>Nenhum treino por enquanto</h2><p>Quando seu personal atribuir um treino, ele aparece aqui.</p></div>}
+      {!loading && error && <StateMessage kind="error" text={error} onRetry={() => setReloadKey(key => key + 1)} />}
+      {!loading && !error && workouts.length === 0 && <StateMessage kind="empty" icon={<ListChecks size={26} weight="duotone" />} title="Nenhum treino por enquanto" text="Quando seu personal atribuir um treino, ele aparece aqui automaticamente." action={<button className="button secondary" type="button" onClick={() => setReloadKey(key => key + 1)}>Atualizar</button>} />}
       {!loading && !error && workouts.length > 0 && <div className="workout-card-list" role="list">
         {workouts.map(workout => <div role="listitem" key={workout.id}><WorkoutCard workout={workout} detail={details[workout.id]} to={`/my-workouts/${workout.id}`} /></div>)}
       </div>}

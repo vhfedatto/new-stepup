@@ -2,7 +2,11 @@ import { ArrowCounterClockwise, ArrowDown, ArrowUp, Barbell, Plus, Trash } from 
 import { FormEvent, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import BackLink, { BackState, useBackTarget } from '../components/BackLink'
+import { useConfirm } from '../components/ConfirmDialog'
 import FeedbackBanner, { useRouteFeedback } from '../components/FeedbackBanner'
+import RequiredMark, { RequiredNote } from '../components/RequiredMark'
+import SubmitButton from '../components/SubmitButton'
+import StateMessage from '../components/StateMessage'
 import { errorMessage } from '../services/api'
 import { Exercise, listExercises } from '../services/exercises'
 import { listStudents, Student } from '../services/students'
@@ -50,6 +54,7 @@ export default function WorkoutBuilder() {
   const [submitError, setSubmitError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const formRef = useRef<HTMLFormElement>(null)
+  const [confirm, confirmDialog] = useConfirm()
   const listRef = useRef<HTMLOListElement>(null)
   const lastAdded = useRef<number | null>(null)
 
@@ -117,8 +122,8 @@ export default function WorkoutBuilder() {
     setRemoved(null)
   }
 
-  function cancel() {
-    if (dirty && !window.confirm('Descartar este treino? Os dados preenchidos serão perdidos.')) return
+  async function cancel() {
+    if (dirty && !await confirm({ title: 'Descartar este treino?', message: 'O aluno, o nome e os exercícios escolhidos serão perdidos.', confirmLabel: 'Descartar', cancelLabel: 'Continuar editando', tone: 'danger' })) return
     navigate(back.to)
   }
 
@@ -145,6 +150,7 @@ export default function WorkoutBuilder() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitting) return
     setSubmitError('')
     if (!validate()) return
     setSubmitting(true)
@@ -177,15 +183,16 @@ export default function WorkoutBuilder() {
   const builderPath = `/workouts/new${studentId ? `?studentId=${studentId}` : ''}`
   const hasFieldErrors = Boolean(errors.studentId || errors.name || errors.items || Object.keys(errors.byItem).some(key => Object.values(errors.byItem[Number(key)]).some(Boolean)))
 
-  if (loading) return <div className="form-page wide"><section className="form-card"><div className="state-message">Carregando...</div></section></div>
-  if (loadError) return <div className="form-page wide"><BackLink {...back} /><section className="form-card"><div className="state-message error-state" role="alert">{loadError}</div></section></div>
-  if (students.length === 0) return <div className="form-page wide"><BackLink {...back} /><section className="form-card"><div className="state-message"><h2>Nenhum aluno cadastrado</h2><p>Cadastre um aluno antes de criar um treino.</p><Link className="button" to="/students/new"><Plus size={19} weight="bold" />Cadastrar aluno</Link></div></section></div>
+  if (loading) return <div className="form-page wide"><section className="form-card"><StateMessage kind="loading" /></section></div>
+  if (loadError) return <div className="form-page wide"><BackLink {...back} /><section className="form-card"><StateMessage kind="error" text={loadError} onRetry={() => window.location.reload()} /></section></div>
+  if (students.length === 0) return <div className="form-page wide"><BackLink {...back} /><section className="form-card"><StateMessage kind="empty" title="Nenhum aluno cadastrado" text="Cadastre um aluno antes de criar um treino." action={<Link className="button" to="/students/new"><Plus size={19} weight="bold" />Adicionar aluno</Link>} /></section></div>
 
   return <div className="form-page wide builder-page">
     <BackLink {...back} />
     <header className="builder-header">
       <h1>Criar treino</h1>
       {selectedStudent && <p className="form-subtitle">Para {selectedStudent.name}</p>}
+      <RequiredNote />
     </header>
     <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
     {submitError && <p className="form-error" role="alert">{submitError}</p>}
@@ -193,21 +200,21 @@ export default function WorkoutBuilder() {
 
     <form ref={formRef} className="builder-form" onSubmit={handleSubmit} noValidate>
       <section className="builder-block">
-        <label htmlFor="workout-student">Aluno</label>
-        <select id="workout-student" value={studentId} onChange={e => { setStudentId(e.target.value); setErrors(c => ({ ...c, studentId: undefined })) }} aria-invalid={Boolean(errors.studentId)} disabled={submitting}>
+        <label htmlFor="workout-student">Aluno<RequiredMark /></label>
+        <select id="workout-student" value={studentId} onChange={e => { setStudentId(e.target.value); setErrors(c => ({ ...c, studentId: undefined })) }} aria-required="true" aria-invalid={Boolean(errors.studentId)} disabled={submitting}>
           <option value="">Selecione um aluno</option>
           {students.map(s => <option key={s.id} value={s.id}>{s.name} ({s.email})</option>)}
         </select>
         {errors.studentId && <span className="field-error">{errors.studentId}</span>}
 
-        <label htmlFor="workout-name">Nome do treino</label>
-        <input id="workout-name" value={name} maxLength={160} placeholder="Ex.: Treino A - Inferiores" onChange={e => { setName(e.target.value); setErrors(c => ({ ...c, name: undefined })) }} aria-invalid={Boolean(errors.name)} disabled={submitting} />
+        <label htmlFor="workout-name">Nome do treino<RequiredMark /></label>
+        <input id="workout-name" value={name} maxLength={160} placeholder="Ex.: Treino A - Inferiores" onChange={e => { setName(e.target.value); setErrors(c => ({ ...c, name: undefined })) }} aria-required="true" aria-invalid={Boolean(errors.name)} disabled={submitting} />
         {errors.name && <span className="field-error">{errors.name}</span>}
       </section>
 
       <section className="builder-block">
         <div className="builder-block-head">
-          <label htmlFor="workout-add">Exercícios</label>
+          <label htmlFor="workout-add">Exercícios<RequiredMark /></label>
           {items.length > 0 && <span className="chip chip-done">{items.length}</span>}
         </div>
         {exercises.length === 0
@@ -258,9 +265,10 @@ export default function WorkoutBuilder() {
         <span className="builder-savebar-count">{plural(items.length, 'exercício')}</span>
         <div className="builder-savebar-actions">
           <button className="button secondary" type="button" onClick={cancel} disabled={submitting}>Cancelar</button>
-          <button className="button" type="submit" disabled={submitting} aria-busy={submitting}>{submitting && <span className="spinner" aria-hidden="true" />}{submitting ? 'Salvando...' : 'Salvar e atribuir'}</button>
+          <SubmitButton busy={submitting} label="Salvar e atribuir" busyLabel="Salvando..." />
         </div>
       </div>
     </form>
+    {confirmDialog}
   </div>
 }

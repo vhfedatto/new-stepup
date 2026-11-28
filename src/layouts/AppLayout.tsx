@@ -29,8 +29,20 @@ export default function AppLayout() {
   useEffect(() => { closeMenus() }, [location.pathname])
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => closeMenus(event.target as Node | null)
+    // Esc fecha o menu aberto e devolve o foco ao botão que o abriu.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      const open = document.querySelector<HTMLDetailsElement>('details.header-menu[open], details.student-menu[open]')
+      if (!open) return
+      open.removeAttribute('open')
+      open.querySelector<HTMLElement>('summary')?.focus()
+    }
     document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
   }, [])
 
   if (location.pathname === '/login') return <Outlet />

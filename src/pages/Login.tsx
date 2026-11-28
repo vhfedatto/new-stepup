@@ -2,6 +2,7 @@ import { Eye, EyeSlash, Heartbeat } from '@phosphor-icons/react'
 import { FormEvent, useEffect, useState } from 'react'
 import { Location, useLocation, useNavigate } from 'react-router-dom'
 import AppLogo from '../components/AppLogo'
+import SubmitButton from '../components/SubmitButton'
 import { developmentAccounts, getSession, login } from '../services/auth'
 import { homePathFor, Role } from '../services/session'
 
@@ -67,7 +68,7 @@ export default function Login() {
             <button className="icon-button password-toggle" type="button" aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'} onClick={() => setShowPassword(value => !value)} disabled={loading}>{showPassword ? <EyeSlash size={20} /> : <Eye size={20} />}</button>
           </div>
           {error && <div className="form-error" role="alert">{error}</div>}
-          <button className="button" type="submit" disabled={loading}>{loading ? 'Entrando...' : 'Entrar'}</button>
+          <SubmitButton busy={loading} label="Entrar" busyLabel="Entrando..." />
         </form>
         {developmentAccounts.length > 0 && <aside className="development-hint">
           <strong>Acesso de desenvolvimento (seed do backend)</strong>

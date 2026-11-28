@@ -5,6 +5,7 @@ import BackLink, { useBackTarget } from '../components/BackLink'
 import FeedbackBanner, { useRouteFeedback } from '../components/FeedbackBanner'
 import PageHeader from '../components/PageHeader'
 import SectionHeader from '../components/SectionHeader'
+import StateMessage from '../components/StateMessage'
 import StudentAvatar from '../components/StudentAvatar'
 import WorkoutSummaryList from '../components/WorkoutSummaryList'
 import { errorMessage } from '../services/api'
@@ -19,21 +20,24 @@ export default function StudentDetail() {
   const [workouts, setWorkouts] = useState<WorkoutSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
   const [feedback, setFeedback] = useRouteFeedback()
   const back = useBackTarget({ to: '/students', label: 'Alunos' })
 
   useEffect(() => {
     if (!id) return
     let active = true
+    setLoading(true)
+    setError('')
     Promise.all([getStudentById(id), listStudentWorkouts(id)])
       .then(([item, list]) => { if (active) { setStudent(item); setWorkouts(list) } })
       .catch(err => { if (active) setError(errorMessage(err, 'Não foi possível carregar o aluno.')) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [id])
+  }, [id, reloadKey])
 
-  if (loading) return <section className="page-section"><div className="state-message"><p>Carregando aluno...</p></div></section>
-  if (error || !student) return <section className="page-section"><BackLink {...back} /><div className="state-message error-state" role="alert"><p>{error || 'Aluno não encontrado.'}</p></div></section>
+  if (loading) return <section className="page-section"><StateMessage kind="loading" text="Carregando aluno..." /></section>
+  if (error || !student) return <section className="page-section"><BackLink {...back} /><StateMessage kind="error" text={error || 'Aluno não encontrado.'} onRetry={() => setReloadKey(key => key + 1)} /></section>
 
   const lastCompletion = workouts
     .map(w => w.lastCompletedAt)

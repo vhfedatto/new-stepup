@@ -2,6 +2,7 @@ import { ArrowRight, Barbell, CheckCircle, Circle, ClipboardText, UserPlus, User
 import { ReactNode, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import SectionHeader from '../components/SectionHeader'
+import StateMessage from '../components/StateMessage'
 import StudentAvatar from '../components/StudentAvatar'
 import WorkoutSummaryList from '../components/WorkoutSummaryList'
 import { Exercise, listExercises } from '../services/exercises'
@@ -26,16 +27,19 @@ export default function Dashboard() {
   const [data, setData] = useState<Data | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
   const firstName = getSession()?.user.name.split(' ')[0] ?? 'personal'
 
   useEffect(() => {
     let active = true
+    setLoading(true)
+    setError(false)
     Promise.all([listStudents(), listWorkouts(), listExercises()])
       .then(([students, workouts, exercises]) => { if (active) setData({ students, workouts, exercises }) })
       .catch(() => { if (active) setError(true) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [])
+  }, [reloadKey])
 
   const stats = statsByStudent(data?.workouts ?? [])
   // Alunos sem treino primeiro: são o próximo passo do personal.
@@ -77,7 +81,7 @@ export default function Dashboard() {
       <Shortcut to="/exercises" icon={<Barbell size={20} weight="duotone" />} label="Exercícios" value={count(data?.exercises.length)} />
     </nav>
 
-    {error && <p className="form-error" role="alert">Não foi possível carregar os dados. Tente recarregar a página.</p>}
+    {error && <div className="home-section"><StateMessage kind="error" text="Não foi possível carregar seus dados agora." onRetry={() => setReloadKey(key => key + 1)} /></div>}
 
     {setupPending && <section className="home-section">
       <SectionHeader title="Primeiros passos" />
@@ -89,7 +93,7 @@ export default function Dashboard() {
       </ol>
     </section>}
 
-    <div className="home-layout">
+    {!error && <div className="home-layout">
       <section className="home-section home-primary-column">
         <SectionHeader title="Alunos" action={<Link className="section-link" to="/students">Ver todos <ArrowRight size={16} /></Link>} />
         <div className="home-student-list">
@@ -117,6 +121,6 @@ export default function Dashboard() {
         </div>}
         {!loading && completed.length > 0 && <WorkoutSummaryList workouts={completed} linkTo={w => `/workouts/${w.id}`} linkState={fromHome} showStudent />}
       </section>
-    </div>
+    </div>}
   </section>
 }

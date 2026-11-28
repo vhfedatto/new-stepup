@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Student } from '../services/students'
 import { StudentWorkoutStats } from '../services/workouts'
 import { plural } from '../utils/format'
+import { closeMenuOf } from './menu'
 import StudentAvatar from './StudentAvatar'
 
 type StudentListProps = {
@@ -19,7 +20,7 @@ export default function StudentList({ students, onDelete, deletingId, stats }: S
   return <div className="student-list" role="list">
     {students.map(student => {
       const info = stats?.get(student.id)
-      return <article className="student-row" key={student.id} role="listitem">
+      return <article className={`student-row${deletingId === student.id ? ' is-busy' : ''}`} key={student.id} role="listitem" aria-busy={deletingId === student.id}>
         <Link className="student-summary" to={`/students/${student.id}`}>
           <StudentAvatar name={student.name} />
           <div className="student-copy"><h2>{student.name}</h2><p>{student.email}</p></div>
@@ -30,7 +31,7 @@ export default function StudentList({ students, onDelete, deletingId, stats }: S
           <div className="student-menu-popover">
             <Link to={`/workouts/new?studentId=${student.id}`} state={fromList}><ClipboardText size={17} />Criar treino</Link>
             <Link to={`/students/${student.id}/edit`} state={fromList}><PencilSimple size={17} />Editar</Link>
-            <button type="button" onClick={() => onDelete(student)} disabled={deletingId !== null}><Trash size={17} />{deletingId === student.id ? 'Excluindo...' : 'Excluir'}</button>
+            <button type="button" onClick={event => { closeMenuOf(event.currentTarget); onDelete(student) }} disabled={deletingId !== null}><Trash size={17} />{deletingId === student.id ? 'Excluindo...' : 'Excluir'}</button>
           </div>
         </details>
       </article>

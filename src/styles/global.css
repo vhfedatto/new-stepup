@@ -2435,3 +2435,215 @@ select[aria-invalid="true"] {
     row-gap: 2px;
   }
 }
+
+/* ---------------------------------------------------------------- v0.1.3: consistência e demonstração */
+/* Foco visível em todo elemento interativo, inclusive os que não tinham regra própria. */
+button:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.button-danger {
+  color: #ffffff;
+  background: var(--color-error);
+}
+
+.button-danger:hover {
+  background: #912018;
+}
+
+.button:disabled:active {
+  transform: none;
+}
+
+/* Confirmação (substitui window.confirm) */
+.confirm-dialog {
+  width: min(calc(100% - 32px), 400px);
+  max-width: none;
+  padding: 0;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-menu);
+}
+
+.confirm-dialog[open] {
+  animation: success-in .18s ease-out;
+}
+
+.confirm-dialog::backdrop {
+  background: rgba(19, 34, 26, .45);
+}
+
+.confirm-dialog-body {
+  padding: 22px;
+}
+
+.confirm-dialog h2 {
+  margin: 0 0 6px;
+  font-size: 1.02rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.confirm-dialog p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: .8rem;
+  line-height: 1.55;
+}
+
+.confirm-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+/* Estados padronizados */
+.state-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: .8rem;
+}
+
+.state-loading .spinner {
+  color: var(--color-primary);
+}
+
+.state-message > svg {
+  margin-bottom: 8px;
+}
+
+.state-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 12px;
+  color: var(--color-primary-dark);
+  background: var(--color-primary-soft);
+  border-radius: 16px;
+}
+
+.state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.state-message.error-state p {
+  margin-bottom: 16px;
+}
+
+.state-message.error-state p:last-child {
+  margin-bottom: 0;
+}
+
+/* Formulários */
+.required-mark {
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.required-note {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+  font-size: .7rem;
+}
+
+.required-note span {
+  color: var(--color-error);
+}
+
+.form-heading h1 {
+  font-size: 1.4rem;
+  letter-spacing: -.03em;
+}
+
+.builder-header .required-note {
+  margin-top: 4px;
+}
+
+/* Busca local */
+.search-field {
+  position: relative;
+  margin: 0 0 12px;
+}
+
+.search-field > svg {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  color: var(--color-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.search-field input {
+  padding-right: 46px;
+  padding-left: 42px;
+  background: var(--color-surface);
+}
+
+.search-field input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search-clear {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--color-muted);
+  background: transparent;
+  border-radius: 8px;
+  transform: translateY(-50%);
+}
+
+.feedback-close {
+  width: 40px;
+  height: 40px;
+}
+
+.student-row .chip + .student-menu,
+.student-row .chip {
+  flex-shrink: 0;
+}
+
+@media (max-width: 520px) {
+  /* Modal próximo do polegar */
+  .confirm-dialog {
+    margin: auto auto calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .confirm-dialog-actions {
+    flex-direction: column-reverse;
+  }
+
+  .confirm-dialog-actions .button {
+    width: 100%;
+    min-height: 48px;
+  }
+}
+
+@media (max-width: 380px) {
+  .student-row .chip {
+    display: none;
+  }
+}
+
+.student-row.is-busy {
+  opacity: .5;
+  pointer-events: none;
+  transition: opacity .16s ease;
+}
