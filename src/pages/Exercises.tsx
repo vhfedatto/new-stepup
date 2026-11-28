@@ -48,7 +48,17 @@ export default function Exercises() {
     setLoading(true)
     setError('')
     listExercises()
-      .then(items => { if (active) setExercises(items) })
+      .then(items => {
+        if (!active) return
+        setExercises(items)
+        // A API é a fonte de verdade: favoritos locais de exercícios que não existem mais são descartados.
+        setFavorites(current => {
+          const ids = new Set(items.map(item => item.id))
+          const kept = new Set([...current].filter(id => ids.has(id)))
+          if (kept.size !== current.size) saveFavorites(kept)
+          return kept
+        })
+      })
       .catch(err => { if (active) setError(errorMessage(err, 'Não foi possível carregar os exercícios.')) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }

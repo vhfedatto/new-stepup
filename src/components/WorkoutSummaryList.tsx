@@ -1,7 +1,7 @@
 import { ArrowRight, Barbell, CheckCircle } from '@phosphor-icons/react'
 import { WorkoutSummary } from '../services/workouts'
 import { completionLabel, formatDate } from '../utils/format'
-import MorphLink from './MorphLink'
+import { Link } from 'react-router-dom'
 
 type Props = {
   workouts: WorkoutSummary[]
@@ -18,12 +18,16 @@ function statusLine(workout: WorkoutSummary) {
   return workout.lastCompletedAt ? `${assigned} · última conclusão ${formatDate(workout.lastCompletedAt)}` : assigned
 }
 
-/** Lista de treinos com o acompanhamento básico (quantas vezes e quando foi a última conclusão). */
+/**
+ * Lista de treinos com o acompanhamento básico (quantas vezes e quando foi a última conclusão).
+ * Visão do personal: navegação simples (sem expansão do item). O resumo vai no state para o
+ * cabeçalho do detalhe aparecer na hora, sem animar textos entre layouts diferentes.
+ */
 export default function WorkoutSummaryList({ workouts, linkTo, linkState, showStudent = false, showStatus = false }: Props) {
   return <div className="home-student-list" role="list">
     {workouts.map(workout => {
       const done = workout.completionCount > 0
-      return <MorphLink className={`home-student-row workout-row${showStatus ? ' with-status' : ''}${done ? ' is-done' : ''}`} to={linkTo(workout)} state={{ ...(linkState as object | undefined), preview: workout }} key={workout.id} role="listitem">
+      return <Link className={`home-student-row workout-row${showStatus ? ' with-status' : ''}${done ? ' is-done' : ''}`} to={linkTo(workout)} state={{ ...(linkState as object | undefined), preview: workout }} key={workout.id} role="listitem">
         <span className={`workout-badge${done ? ' done' : ''}`} aria-hidden="true">
           {done ? <CheckCircle size={20} weight="duotone" /> : <Barbell size={20} weight="duotone" />}
         </span>
@@ -33,7 +37,7 @@ export default function WorkoutSummaryList({ workouts, linkTo, linkState, showSt
         </span>
         {showStatus && <span className={`chip${done ? ' chip-done' : ' chip-pending'}`}>{done ? <><CheckCircle size={12} weight="fill" aria-hidden="true" />{workout.completionCount}x</> : 'Pendente'}</span>}
         <ArrowRight size={18} aria-hidden="true" />
-      </MorphLink>
+      </Link>
     })}
   </div>
 }

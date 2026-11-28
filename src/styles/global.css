@@ -1815,7 +1815,7 @@ select:focus-visible {
 }
 
 .next-workout:active {
-  transform: scale(.99);
+  filter: brightness(.96);
 }
 
 .next-workout-icon {
@@ -2837,7 +2837,7 @@ h1,
 
 /* ---------------------------------------------------------------- transições de tela */
 .page {
-  animation: page-in .3s var(--ease-out) backwards;
+  animation: page-in .2s var(--ease-out) backwards;
 }
 
 [data-morphing] .page {
@@ -2845,22 +2845,19 @@ h1,
 }
 
 @keyframes page-in {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
 
 /* Card da lista → cabeçalho do detalhe (MorphLink + View Transitions) */
-.workout-hero-card {
-  view-transition-name: workout-hero;
-}
-
-::view-transition-group(workout-hero) {
-  animation-duration: .42s;
+/* Expansão card → cabeçalho só na visão do aluno (nome aplicado via WorkoutHero morphName). */
+::view-transition-group(student-workout) {
+  animation-duration: .3s;
   animation-timing-function: var(--ease-out);
 }
 
-::view-transition-old(workout-hero),
-::view-transition-new(workout-hero) {
+::view-transition-old(student-workout),
+::view-transition-new(student-workout) {
   height: 100%;
   object-fit: cover;
   object-position: top left;
@@ -2872,11 +2869,11 @@ h1,
 }
 
 .state-enter {
-  animation: rise-in .32s var(--ease-out) backwards;
+  animation: rise-in .22s var(--ease-out) backwards;
 }
 
 @keyframes rise-in {
-  from { opacity: 0; transform: translateY(8px) scale(.99); }
+  from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
 
@@ -2886,14 +2883,14 @@ h1,
 .home-student-list > .home-student-row,
 .exercise-flow > li,
 .timeline > li {
-  animation: rise-in .34s var(--ease-out) backwards;
+  animation: rise-in .22s var(--ease-out) backwards;
 }
 
-.stagger > :nth-child(2), .student-list > :nth-child(2), .home-student-list > :nth-child(2), .exercise-flow > :nth-child(2), .timeline > :nth-child(2) { animation-delay: 40ms; }
-.stagger > :nth-child(3), .student-list > :nth-child(3), .home-student-list > :nth-child(3), .exercise-flow > :nth-child(3), .timeline > :nth-child(3) { animation-delay: 80ms; }
-.stagger > :nth-child(4), .student-list > :nth-child(4), .home-student-list > :nth-child(4), .exercise-flow > :nth-child(4), .timeline > :nth-child(4) { animation-delay: 120ms; }
-.stagger > :nth-child(5), .student-list > :nth-child(5), .home-student-list > :nth-child(5), .exercise-flow > :nth-child(5), .timeline > :nth-child(5) { animation-delay: 160ms; }
-.stagger > :nth-child(n + 6), .student-list > :nth-child(n + 6), .home-student-list > :nth-child(n + 6), .exercise-flow > :nth-child(n + 6), .timeline > :nth-child(n + 6) { animation-delay: 200ms; }
+.stagger > :nth-child(2), .student-list > :nth-child(2), .home-student-list > :nth-child(2), .exercise-flow > :nth-child(2), .timeline > :nth-child(2) { animation-delay: 25ms; }
+.stagger > :nth-child(3), .student-list > :nth-child(3), .home-student-list > :nth-child(3), .exercise-flow > :nth-child(3), .timeline > :nth-child(3) { animation-delay: 50ms; }
+.stagger > :nth-child(4), .student-list > :nth-child(4), .home-student-list > :nth-child(4), .exercise-flow > :nth-child(4), .timeline > :nth-child(4) { animation-delay: 75ms; }
+.stagger > :nth-child(5), .student-list > :nth-child(5), .home-student-list > :nth-child(5), .exercise-flow > :nth-child(5), .timeline > :nth-child(5) { animation-delay: 90ms; }
+.stagger > :nth-child(n + 6), .student-list > :nth-child(n + 6), .home-student-list > :nth-child(n + 6), .exercise-flow > :nth-child(n + 6), .timeline > :nth-child(n + 6) { animation-delay: 90ms; }
 
 /* ---------------------------------------------------------------- troca de ícone com blur */
 .swap-icon {
@@ -2905,13 +2902,13 @@ h1,
   display: grid;
   grid-area: 1 / 1;
   place-items: center;
-  transition: opacity .26s var(--ease-out), filter .26s var(--ease-out), transform .3s var(--ease-spring);
+  transition: opacity .2s var(--ease-out), filter .2s var(--ease-out), transform .2s var(--ease-out);
 }
 
 .swap-icon-layer[data-active="false"] {
   opacity: 0;
   filter: blur(4px);
-  transform: scale(.55) rotate(-20deg);
+  transform: scale(.6);
 }
 
 /* ---------------------------------------------------------------- carregando: esqueletos vivos */
@@ -2996,7 +2993,6 @@ h1,
 
 .empty-art-goal {
   fill: var(--brand-goal);
-  animation: goal-float 3s ease-in-out infinite;
 }
 
 @keyframes goal-float {
@@ -3023,7 +3019,7 @@ h1,
   color: var(--color-muted);
   border: 1.5px dashed var(--color-border);
   border-radius: var(--radius-md);
-  animation: rise-in .3s var(--ease-out) backwards;
+  animation: rise-in .22s var(--ease-out) backwards;
 }
 
 .side-empty > svg {
@@ -3064,7 +3060,7 @@ h1,
 }
 
 .form-error {
-  animation: shake .35s ease-in-out both;
+  animation: feedback-in .18s ease-out;
 }
 
 /* ---------------------------------------------------------------- menus e modal */
@@ -3105,7 +3101,7 @@ details[open] > .student-menu-popover {
 }
 
 .confirm-dialog[open] {
-  animation: dialog-in .26s var(--ease-spring) both;
+  animation: dialog-in .2s var(--ease-out) both;
 }
 
 .confirm-dialog[open]::backdrop {
@@ -3114,7 +3110,7 @@ details[open] > .student-menu-popover {
 }
 
 @keyframes dialog-in {
-  from { opacity: 0; transform: translateY(16px) scale(.97); }
+  from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
 }
 
@@ -3283,7 +3279,7 @@ details[open] > .student-menu-popover {
 }
 
 .bottom-nav .bottom-nav-fab:active {
-  transform: scale(.9) rotate(90deg);
+  transform: scale(.92);
 }
 
 .with-bottom-nav .app-main {
@@ -3327,7 +3323,6 @@ details[open] > .student-menu-popover {
 .hero-steps circle {
   fill: var(--brand-goal);
   opacity: .85;
-  animation: goal-float 3.2s ease-in-out infinite;
   transform-box: fill-box;
 }
 
@@ -3433,6 +3428,8 @@ details[open] > .student-menu-popover {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  /* altura do selo de status reservada: o título não "pula" quando os dados chegam */
+  min-height: 28px;
 }
 
 .hero-status {
@@ -3593,7 +3590,7 @@ a.setup-node:active {
 }
 
 .setup-track li:not(.done) a.setup-node {
-  animation: pulse-ring 2.2s ease-out infinite;
+  animation: pulse-ring 1.6s ease-out 2;
 }
 
 .setup-track li.done .setup-node {
@@ -3792,7 +3789,7 @@ a.setup-node:active {
 }
 
 .timeline-link:active {
-  transform: scale(.98);
+  background: var(--color-surface-soft);
 }
 
 /* ---------------------------------------------------------------- linhas e cards com microelevação */
@@ -3816,7 +3813,7 @@ a.setup-node:active {
 
 .home-student-row:active,
 .workout-card:active {
-  transform: scale(.985);
+  background: var(--color-surface-soft);
 }
 
 /* estado do treino: concluído (verde + check) x pendente (acento + haltere), nunca só pela cor */
@@ -3982,7 +3979,7 @@ a.setup-node:active {
   border-radius: 12px;
   box-shadow: 0 2px 10px color-mix(in srgb, var(--color-primary-deep) 12%, transparent);
   transform: translateX(calc(100% * var(--index)));
-  transition: transform .34s var(--ease-spring);
+  transition: transform .22s var(--ease-out);
 }
 
 .segmented-option {
@@ -4282,7 +4279,7 @@ a.setup-node:active {
   color: #ffffff;
   background: var(--color-success);
   border-radius: 20px;
-  animation: expand-done .45s var(--ease-spring) both;
+  animation: expand-done .22s var(--ease-out) both;
 }
 
 .complete-cta[data-state="done"]::after {
@@ -4292,7 +4289,7 @@ a.setup-node:active {
   box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-success) 55%, transparent);
   content: "";
   pointer-events: none;
-  animation: pulse-confirm 1.1s ease-out .15s 2 both;
+  animation: pulse-confirm .9s ease-out .1s 1 both;
 }
 
 .complete-check {
@@ -4322,8 +4319,8 @@ a.setup-node:active {
 }
 
 @keyframes expand-done {
-  from { transform: scaleY(.9); filter: brightness(1.2); }
-  to { transform: none; filter: none; }
+  from { opacity: .6; filter: brightness(1.15); }
+  to { opacity: 1; filter: none; }
 }
 
 @keyframes pulse-confirm {
@@ -4474,7 +4471,7 @@ a.setup-node:active {
 
 .theme-option:active,
 .motion-option:active {
-  transform: scale(.98);
+  background: var(--color-surface-soft);
 }
 
 .theme-option.active,
@@ -4612,7 +4609,6 @@ a.setup-node:active {
 
 .auth-steps circle {
   fill: var(--brand-goal);
-  animation: goal-float 3.4s ease-in-out infinite;
   transform-box: fill-box;
 }
 
@@ -5081,8 +5077,8 @@ a.setup-node:active {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 20px;
-  animation: rise-in .34s var(--ease-out) backwards;
-  animation-delay: calc(var(--i, 0) * 28ms);
+  animation: rise-in .22s var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 4) * 25ms);
   transition: transform var(--dur-fast) var(--ease-spring), box-shadow var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
 }
 
@@ -5111,7 +5107,7 @@ a.setup-node:active {
 }
 
 .exercise-tile-open:active {
-  transform: scale(.97);
+  background: var(--color-surface-soft);
 }
 
 .exercise-tile-copy {
@@ -5271,7 +5267,7 @@ a.setup-node:active {
 }
 
 .exercise-tile-open:hover .exercise-art-icon {
-  transform: scale(1.06) rotate(-4deg);
+  transform: scale(1.04);
 }
 
 .equipment-label {
@@ -5308,7 +5304,7 @@ a.setup-node:active {
 }
 
 .exercise-drawer[open] {
-  animation: sheet-up .34s var(--ease-out) both;
+  animation: sheet-up .24s var(--ease-out) both;
 }
 
 .exercise-drawer::backdrop {
@@ -5341,7 +5337,7 @@ a.setup-node:active {
 }
 
 ::view-transition-group(exercise-art) {
-  animation-duration: .36s;
+  animation-duration: .28s;
   animation-timing-function: var(--ease-out);
 }
 
@@ -5400,7 +5396,7 @@ a.setup-node:active {
   font-size: .8rem;
   line-height: 1.5;
   counter-increment: step;
-  animation: rise-in .3s var(--ease-out) backwards;
+  animation: rise-in .22s var(--ease-out) backwards;
 }
 
 .drawer-steps li:nth-child(2) { animation-delay: 60ms; }

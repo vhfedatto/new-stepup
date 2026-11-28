@@ -1,7 +1,6 @@
 import { ArrowRight, Barbell, Check, CheckCircle, ClipboardText, Plus, UserPlus, UsersThree } from '@phosphor-icons/react'
 import { CSSProperties, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import MorphLink from '../components/MorphLink'
 import SectionHeader from '../components/SectionHeader'
 import StateMessage from '../components/StateMessage'
 import StudentAvatar from '../components/StudentAvatar'
@@ -122,11 +121,11 @@ export default function Dashboard() {
         {!loading && completed.length > 0 && <ol className="timeline activity stagger">
           {completed.map((workout, index) => <li key={workout.id} style={{ '--i': index } as CSSProperties}>
             <span className="timeline-dot" aria-hidden="true"><CheckCircle size={14} weight="fill" /></span>
-            <MorphLink className="timeline-link" to={`/workouts/${workout.id}`} state={{ ...fromHome, preview: workout }}>
+            <Link className="timeline-link" to={`/workouts/${workout.id}`} state={{ ...fromHome, preview: workout }}>
               <StudentAvatar name={workout.studentName} />
               <span className="timeline-copy"><strong>{workout.name}</strong><small>{workout.studentName}</small></span>
               <span className="timeline-when">{workout.lastCompletedAt && timeAgo(workout.lastCompletedAt)}</span>
-            </MorphLink>
+            </Link>
           </li>)}
         </ol>}
       </section>

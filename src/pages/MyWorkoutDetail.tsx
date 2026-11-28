@@ -73,6 +73,7 @@ export default function MyWorkoutDetail() {
   return <section className="page-section">
     {back}
     <WorkoutHero
+      morphName="student-workout"
       name={name ?? ''}
       status={summary && <span className={`hero-status${done ? ' done' : ''}`}>
         <SwapIcon active={done ? 'done' : 'pending'} icons={{ done: <CheckCircle size={16} weight="fill" />, pending: <Barbell size={16} weight="bold" /> }} />
