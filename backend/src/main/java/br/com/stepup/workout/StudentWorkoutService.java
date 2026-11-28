@@ -1,7 +1,6 @@
 package br.com.stepup.workout;
 
 import br.com.stepup.common.exception.NotFoundException;
-import br.com.stepup.common.exception.UnauthorizedException;
 import br.com.stepup.student.Student;
 import br.com.stepup.student.StudentRepository;
 import br.com.stepup.workout.dto.WorkoutResponse;
@@ -15,7 +14,8 @@ import java.util.UUID;
 
 /**
  * Lado do ALUNO. O aluno é sempre resolvido a partir do usuário autenticado (users.id do token);
- * nenhum studentId vem do cliente. Treino de outro aluno ou desativado = 404.
+ * nenhum studentId vem do cliente. Treino de outro aluno ou arquivado = 404.
+ * v0.1.8: o aluno pode ter um vínculo por personal; vê os treinos ativos de todos os vínculos ativos.
  */
 @Service
 @Transactional
@@ -36,21 +36,23 @@ public class StudentWorkoutService {
 
     @Transactional(readOnly = true)
     public List<WorkoutSummaryResponse> list(Long userId) {
-        return summaries.of(workouts.findAllByStudentIdAndActiveTrueOrderByCreatedAtDesc(studentOf(userId).getId()));
+        List<Long> links = linkIds(userId);
+        if (links.isEmpty()) return List.of();
+        return summaries.of(workouts.findAllByStudentIdInAndActiveTrueOrderByCreatedAtDesc(links));
     }
 
     @Transactional(readOnly = true)
     public WorkoutResponse findById(Long userId, Long workoutId) {
-        return WorkoutResponse.from(getOwned(userId, workoutId));
+        return WorkoutResponse.from(workouts.findByIdAndStudentIdInAndActiveTrue(workoutId, linkIds(userId))
+                .orElseThrow(() -> new NotFoundException("Treino", workoutId)));
     }
 
     /**
-     * Registra a conclusão de forma idempotente: repetir a chamada com a mesma {@code requestId}
-     * (duplo clique, retry, requisições simultâneas) devolve a MESMA conclusão, sem criar outra.
-     * Uma chave nova registra uma conclusão nova (o treino pode ser concluído várias vezes).
+     * Conclusão direta (contrato original, sem detalhe por exercício), idempotente pela {@code requestId}.
+     * v0.1.8: trava o treino antes de gravar, serializando com a edição estrutural do personal.
      */
     public Completion complete(Long userId, Long workoutId, UUID requestId) {
-        Workout workout = getOwned(userId, workoutId);
+        Workout workout = lockedForStudent(userId, workoutId);
         boolean created = sessions.insertIfAbsent(workout.getId(), requestId) == 1;
         WorkoutSession session = sessions.findByWorkoutIdAndRequestId(workout.getId(), requestId)
                 .orElseThrow(() -> new IllegalStateException("Conclusão não encontrada após o INSERT"));
@@ -61,13 +63,14 @@ public class StudentWorkoutService {
     public record Completion(WorkoutSessionResponse session, boolean created) {
     }
 
-    private Workout getOwned(Long userId, Long workoutId) {
-        return workouts.findByIdAndStudentIdAndActiveTrue(workoutId, studentOf(userId).getId())
-                .orElseThrow(() -> new NotFoundException("Treino", workoutId));
+    /** Treino ativo de um vínculo ativo do aluno, travado para esta transação (404 se não for dele). */
+    public Workout lockedForStudent(Long userId, Long workoutId) {
+        List<Long> links = linkIds(userId);
+        if (links.isEmpty()) throw new NotFoundException("Treino", workoutId);
+        return workouts.lockForStudent(workoutId, links).orElseThrow(() -> new NotFoundException("Treino", workoutId));
     }
 
-    private Student studentOf(Long userId) {
-        return students.findByUserIdAndActiveTrue(userId)
-                .orElseThrow(() -> new UnauthorizedException("Perfil de aluno não encontrado ou desativado"));
+    public List<Long> linkIds(Long userId) {
+        return students.findAllByUserIdAndActiveTrue(userId).stream().map(Student::getId).toList();
     }
 }

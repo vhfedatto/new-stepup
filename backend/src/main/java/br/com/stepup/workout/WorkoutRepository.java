@@ -1,8 +1,13 @@
 package br.com.stepup.workout;
 
 import org.springframework.data.jpa.repository.EntityGraph;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -37,4 +42,23 @@ public interface WorkoutRepository extends JpaRepository<Workout, Long> {
 
     @EntityGraph(attributePaths = {"student", "student.user", "exercises", "exercises.exercise"})
     Optional<Workout> findByIdAndStudentIdAndActiveTrue(Long id, Long studentId);
+
+    // --- v0.1.8: o aluno pode ter um vínculo por personal.
+    @EntityGraph(attributePaths = {"student", "student.user"})
+    List<Workout> findAllByStudentIdInAndActiveTrueOrderByCreatedAtDesc(Collection<Long> studentIds);
+
+    @EntityGraph(attributePaths = {"student", "student.user", "exercises", "exercises.exercise"})
+    Optional<Workout> findByIdAndStudentIdInAndActiveTrue(Long id, Collection<Long> studentIds);
+
+    // --- concorrência (v0.1.8). Toda operação que muda a ESTRUTURA do treino ou registra execução/conclusão
+    // trava a linha do treino primeiro (SELECT ... FOR UPDATE). Assim edição × conclusão ficam serializadas:
+    // quem chega depois espera o commit do outro e revalida o estado. Sem fetch join (FOR UPDATE não aceita
+    // o lado opcional de um join externo); os itens são carregados depois, na mesma transação.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT w FROM Workout w WHERE w.id = :id AND w.personalId = :personalId")
+    Optional<Workout> lockOwned(@Param("id") Long id, @Param("personalId") Long personalId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT w FROM Workout w WHERE w.id = :id AND w.student.id IN :studentIds AND w.active = true")
+    Optional<Workout> lockForStudent(@Param("id") Long id, @Param("studentIds") Collection<Long> studentIds);
 }

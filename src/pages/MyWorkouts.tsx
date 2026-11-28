@@ -1,6 +1,8 @@
-import { ArrowRight, Barbell, CheckCircle, ListChecks } from '@phosphor-icons/react'
+import { ArrowRight, Barbell, Bell, CheckCircle, ListChecks } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import MorphLink from '../components/MorphLink'
+import { usePendingLinkRequests } from '../components/navBadges'
 import SectionHeader from '../components/SectionHeader'
 import StateMessage from '../components/StateMessage'
 import WorkoutCard, { exercisePreview } from '../components/WorkoutCard'
@@ -28,6 +30,7 @@ export default function MyWorkouts() {
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
   const firstName = getSession()?.user.name.split(' ')[0] ?? ''
+  const pendingRequests = usePendingLinkRequests()
 
   useEffect(() => {
     let active = true
@@ -63,6 +66,12 @@ export default function MyWorkouts() {
         <small aria-hidden="true">{doneCount}/{workouts.length}</small>
       </div>}
     </header>
+
+    {pendingRequests > 0 && <Link className="notice-card" to="/my-profile">
+      <Bell size={22} weight="duotone" aria-hidden="true" />
+      <span><strong>{pendingRequests === 1 ? 'Um personal quer acompanhar você' : `${pendingRequests} personais querem acompanhar você`}</strong><small>Veja e responda o convite no seu Perfil.</small></span>
+      <ArrowRight size={18} weight="bold" aria-hidden="true" />
+    </Link>}
 
     {next && <MorphLink className="next-workout" to={`/my-workouts/${next.id}`} state={{ preview: next }}>
       <span className="next-workout-icon" aria-hidden="true">{next.completionCount > 0 ? <CheckCircle size={26} weight="fill" /> : <Barbell size={26} weight="duotone" />}</span>

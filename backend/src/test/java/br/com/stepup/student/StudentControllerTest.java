@@ -40,7 +40,8 @@ class StudentControllerTest {
     @Test
     void post_valido_retorna201ComLocation() throws Exception {
         when(service.create(eq(1L), any(StudentRequest.class))).thenReturn(
-                new StudentResponse(5L, "Ana", "ana@mail.com", null, null, null, Instant.now(), Instant.now()));
+                new StudentResponse(5L, "Ana", "ana@mail.com", null, null, null, Instant.now(), Instant.now(),
+                        "ana", LinkOrigin.CREATED, true, true));
 
         mvc.perform(post("/students").contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -77,7 +78,8 @@ class StudentControllerTest {
     @Test
     void put_semSenha_eValido() throws Exception {
         when(service.update(eq(1L), eq(5L), any())).thenReturn(
-                new StudentResponse(5L, "Ana", "ana@mail.com", null, null, null, Instant.now(), Instant.now()));
+                new StudentResponse(5L, "Ana", "ana@mail.com", null, null, null, Instant.now(), Instant.now(),
+                        "ana", LinkOrigin.CREATED, true, true));
 
         mvc.perform(put("/students/5").contentType(MediaType.APPLICATION_JSON)
                         .content("""

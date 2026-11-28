@@ -12,4 +12,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmail(String email);
 
     boolean existsByEmailAndIdNot(String email, Long id);
+
+    /** O username deve chegar normalizado ({@link Usernames#normalize}). */
+    boolean existsByUsername(String username);
+
+    /** Vinculação: só contas de ALUNO ativas são encontráveis por @username. */
+    Optional<User> findByUsernameAndRoleAndActiveTrue(String username, Role role);
 }

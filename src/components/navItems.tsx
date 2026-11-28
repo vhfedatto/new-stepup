@@ -1,8 +1,8 @@
-import { Barbell, ClipboardText, House, ListChecks, UsersThree } from '@phosphor-icons/react'
+import { Barbell, ChartLineUp, ClipboardText, House, ListChecks, UserCircle, UsersThree } from '@phosphor-icons/react'
 import { ReactNode } from 'react'
 import { Role } from '../services/session'
 
-export type NavItem = { to: string; label: string; icon: (size: number) => ReactNode }
+export type NavItem = { to: string; label: string; icon: (size: number) => ReactNode; /** Mostra o selo de convites pendentes. */ badge?: 'linkRequests' }
 
 const personalItems: NavItem[] = [
   { to: '/dashboard', label: 'Início', icon: size => <House size={size} weight="duotone" /> },
@@ -11,9 +11,11 @@ const personalItems: NavItem[] = [
   { to: '/workouts', label: 'Treinos', icon: size => <ClipboardText size={size} weight="duotone" /> },
 ]
 
-/** O aluno tem um único destino: a lista de treinos é o início dele. */
+/** Aluno (v0.1.8): treinos (início), evolução e perfil (ficha, medidas, convites e permissões). */
 const studentItems: NavItem[] = [
-  { to: '/my-workouts', label: 'Meus treinos', icon: size => <ListChecks size={size} weight="duotone" /> },
+  { to: '/my-workouts', label: 'Treinos', icon: size => <ListChecks size={size} weight="duotone" /> },
+  { to: '/my-evolution', label: 'Evolução', icon: size => <ChartLineUp size={size} weight="duotone" /> },
+  { to: '/my-profile', label: 'Perfil', icon: size => <UserCircle size={size} weight="duotone" />, badge: 'linkRequests' },
 ]
 
 export function navItemsFor(role: Role | undefined) {

@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import AppHeader from '../components/AppHeader'
 import MobileBottomNav from '../components/MobileBottomNav'
+import { useNavBadgeSync } from '../components/navBadges'
 import Sidebar from '../components/Sidebar'
 import { hasBottomNav } from '../components/navItems'
 import { UNAUTHORIZED_EVENT } from '../services/api'
@@ -17,6 +18,7 @@ function closeMenus(except?: Node | null) {
 export default function AppLayout() {
   const location = useLocation()
   const navigate = useNavigate()
+  useNavBadgeSync(location.pathname === '/login' ? undefined : getSession()?.user.role)
 
   // Token expirado/recusado pela API em qualquer tela: volta para o login.
   useEffect(() => {

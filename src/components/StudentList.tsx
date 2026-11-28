@@ -23,15 +23,16 @@ export default function StudentList({ students, onDelete, deletingId, stats }: S
       return <article className={`student-row${deletingId === student.id ? ' is-busy' : ''}`} key={student.id} role="listitem" aria-busy={deletingId === student.id}>
         <Link className="student-summary" to={`/students/${student.id}`}>
           <StudentAvatar name={student.name} />
-          <div className="student-copy"><h2>{student.name}</h2><p>{student.email}</p></div>
+          <div className="student-copy"><h2>{student.name}</h2><p>{student.username ? `@${student.username} · ` : ''}{student.email}</p></div>
         </Link>
         {stats && <span className={`chip${info ? '' : ' chip-warning'}`}>{info ? plural(info.count, 'treino') : 'Sem treino'}</span>}
         <details className="student-menu">
           <summary aria-label={`Ações para ${student.name}`}><DotsThree size={24} weight="bold" /></summary>
           <div className="student-menu-popover">
             <Link to={`/workouts/new?studentId=${student.id}`} state={fromList}><ClipboardText size={17} />Criar treino</Link>
-            <Link to={`/students/${student.id}/edit`} state={fromList}><PencilSimple size={17} />Editar</Link>
-            <button type="button" onClick={event => { closeMenuOf(event.currentTarget); onDelete(student) }} disabled={deletingId !== null}><Trash size={17} />{deletingId === student.id ? 'Excluindo...' : 'Excluir'}</button>
+            {/* Conta vinculada por convite é do aluno: só ele altera nome, e-mail e senha. */}
+            {student.origin !== 'LINKED' && <Link to={`/students/${student.id}/edit`} state={fromList}><PencilSimple size={17} />Editar</Link>}
+            <button type="button" onClick={event => { closeMenuOf(event.currentTarget); onDelete(student) }} disabled={deletingId !== null}><Trash size={17} />{deletingId === student.id ? (student.origin === 'LINKED' ? 'Desvinculando...' : 'Excluindo...') : (student.origin === 'LINKED' ? 'Desvincular' : 'Excluir')}</button>
           </div>
         </details>
       </article>

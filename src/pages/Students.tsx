@@ -1,4 +1,4 @@
-import { Plus, UsersThree } from '@phosphor-icons/react'
+import { At, Plus, UsersThree } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useConfirm } from '../components/ConfirmDialog'
@@ -40,10 +40,14 @@ export default function Students() {
 
   async function handleDelete(student: Student) {
     if (deletingId !== null) return
+    // Aluno vinculado por convite tem conta própria: só o vínculo com você termina.
+    const linked = student.origin === 'LINKED'
     const confirmed = await confirm({
-      title: `Excluir ${student.name}?`,
-      message: 'O aluno perde o acesso ao StepUp. Treinos e conclusões continuam no histórico.',
-      confirmLabel: 'Excluir aluno',
+      title: linked ? `Desvincular ${student.name}?` : `Excluir ${student.name}?`,
+      message: linked
+        ? 'Você deixa de acompanhar este aluno e ele deixa de ver seus treinos. A conta dele continua ativa. Treinos e conclusões continuam no histórico.'
+        : 'O aluno perde o acesso ao StepUp (se não estiver vinculado a outro personal). Treinos e conclusões continuam no histórico.',
+      confirmLabel: linked ? 'Desvincular aluno' : 'Excluir aluno',
       tone: 'danger',
     })
     if (!confirmed) return
@@ -52,7 +56,7 @@ export default function Students() {
     try {
       await deleteStudent(student.id)
       setStudents(current => current.filter(item => item.id !== student.id))
-      setFeedback({ text: 'Aluno excluído.' })
+      setFeedback({ text: linked ? 'Aluno desvinculado.' : 'Aluno excluído.' })
     } catch (err) {
       setFeedback({ text: errorMessage(err, 'Não foi possível excluir o aluno. Tente novamente.'), tone: 'error' })
     } finally {
@@ -60,16 +64,19 @@ export default function Students() {
     }
   }
 
-  const visible = students.filter(student => matches(query, student.name, student.email))
+  const visible = students.filter(student => matches(query, student.name, student.email, student.username ?? ''))
 
   return <section className="students-page">
-    <PageHeader title="Alunos" action={<Link className="button add-student-button" to="/students/new" aria-label="Adicionar aluno"><Plus size={20} weight="bold" /><span>Adicionar aluno</span></Link>} />
+    <PageHeader title="Alunos" action={<div className="page-header-actions">
+      <Link className="button secondary link-student-button" to="/students/link" aria-label="Vincular aluno existente"><At size={19} weight="bold" /><span>Vincular por @</span></Link>
+      <Link className="button add-student-button" to="/students/new" aria-label="Adicionar aluno"><Plus size={20} weight="bold" /><span>Adicionar aluno</span></Link>
+    </div>} />
     <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
     {loading && <StateMessage kind="loading" text="Carregando alunos..." />}
     {!loading && error && <StateMessage kind="error" text={error} onRetry={() => setReloadKey(key => key + 1)} />}
-    {!loading && !error && students.length === 0 && <StateMessage kind="empty" icon={<UsersThree size={26} weight="duotone" />} title="Nenhum aluno cadastrado" text="Cadastre um aluno para criar e atribuir treinos." action={<Link className="button" to="/students/new"><Plus size={19} weight="bold" />Adicionar aluno</Link>} />}
+    {!loading && !error && students.length === 0 && <StateMessage kind="empty" icon={<UsersThree size={26} weight="duotone" />} title="Nenhum aluno cadastrado" text="Cadastre um aluno ou vincule quem já tem conta no StepUp pelo @username." action={<div className="state-actions"><Link className="button" to="/students/new"><Plus size={19} weight="bold" />Adicionar aluno</Link><Link className="button secondary" to="/students/link"><At size={18} weight="bold" />Vincular por @</Link></div>} />}
     {!loading && !error && students.length > 0 && <>
-      {students.length > 3 && <SearchField value={query} onChange={setQuery} label="Buscar aluno" placeholder="Buscar por nome ou e-mail" />}
+      {students.length > 3 && <SearchField value={query} onChange={setQuery} label="Buscar aluno" placeholder="Buscar por nome, @ ou e-mail" />}
       {visible.length === 0
         ? <div className="home-student-list"><p className="inline-state">Nenhum aluno encontrado para “{query}”.</p></div>
         : <StudentList students={visible} onDelete={handleDelete} deletingId={deletingId} stats={stats} />}

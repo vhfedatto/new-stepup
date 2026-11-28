@@ -51,9 +51,38 @@ Mostre `fieldErrors[campo]` embaixo do campo; se vazio, mostre `message`.
 
 ## Personal (`role = PERSONAL`)
 
-### Alunos (STEP-06, sem mudanças)
+### Alunos (STEP-06; vínculos desde a v0.1.8)
 `GET /students`, `GET /students/{id}`, `POST /students`, `PUT /students/{id}`, `DELETE /students/{id}` (desativa).
 `POST` exige `name`, `email`, `password` (8–72, senha inicial do aluno); opcionais `phone`, `birthDate`, `notes`.
+
+v0.1.8: cada item de `/students` é um **vínculo** personal ↔ conta de aluno (o `id` é o do vínculo).
+- Resposta ganha `username`, `origin` (`CREATED` = conta criada por este personal; `LINKED` = conta existente,
+  vinculada por convite), `canViewMeasurements`, `canEditMeasurements`.
+- `POST` aceita opcionais `username` (3–30, `a-z 0-9 . _`, normalizado: sem `@`, minúsculo, sem acento; reservado → 400;
+  em uso → 409; ausente → gerado a partir do nome), `goal`, `weightKg` (20–400), `heightCm` (50–260).
+  As medidas viram o primeiro registro do histórico (autor: o personal). Vínculo `CREATED` nasce com ver/editar a ficha.
+- `PUT` em vínculo `LINKED` → **403**: a conta é do aluno; o personal não altera nome, e-mail nem senha.
+- `DELETE`: encerra o vínculo. O login só é desativado se a conta for `CREATED` por este personal e não houver outro vínculo ativo.
+
+### Vinculação por @username (v0.1.8)
+| Método | Rota | Corpo | Sucesso |
+|---|---|---|---|
+| POST | `/link-requests` | `{ "username": "@ana.martins" }` | **201** convite `PENDING` (`{id, student:{name,username}, status, createdAt, respondedAt}`) |
+| GET | `/link-requests` | — | 200, convites enviados (recentes) |
+| POST | `/link-requests/{id}/cancel` | — | 200, `CANCELLED` (só `PENDING` do próprio personal; senão 409/404) |
+
+Erros: username inexistente, de personal ou desativado → **404** com a mesma mensagem (não revela quais contas existem;
+e-mail nunca é pesquisável). Já vinculado ou convite pendente para o mesmo aluno → **409**.
+
+### Ficha e medidas do aluno (v0.1.8, pelo vínculo)
+| Método | Rota | Permissão | Resposta |
+|---|---|---|---|
+| GET | `/students/{id}/profile` | vínculo ativo | `{canViewMeasurements, canEditMeasurements, profile}`; `profile = null` sem permissão de ver |
+| PUT | `/students/{id}/profile` | editar | `{birthDate, goal}` (null limpa) → mesmo formato |
+| GET | `/students/{id}/measurements` | ver (senão **403**) | histórico, mais recente primeiro, com autor |
+| POST | `/students/{id}/measurements` | editar (senão **403**) | `{weightKg?, heightCm?, measuredAt?}` + header `Idempotency-Key` (UUID, obrigatório) → 201; repetição → 200 + `Idempotent-Replayed: true` |
+| GET | `/students/{id}/evolution?range=30d\|90d\|all&tz=America/Sao_Paulo` | vínculo ativo | dashboard; `measurements = null` e `measurementsAccess = NONE` sem permissão de ver |
+| GET | `/workouts/{id}/executions` | dono do treino | conclusões com detalhe por exercício (mais recentes primeiro) |
 
 ### Exercícios (STEP-10)
 | Método | Rota | Corpo | Sucesso |
@@ -139,9 +168,34 @@ PUT /workouts/12
 |---|---|---|
 | GET | `/me/workouts` | resumos dos treinos ativos do aluno logado |
 | GET | `/me/workouts/{id}` | detalhe (mesmo formato do personal). Treino de outro aluno/desativado → 404 |
-| POST | `/me/workouts/{id}/sessions` | registra conclusão — ver contrato abaixo |
+| POST | `/me/workouts/{id}/sessions` | registra conclusão — ver contrato abaixo (mantido para compatibilidade; a tela usa a execução) |
 
-O aluno nunca envia o próprio id: ele vem do token.
+O aluno nunca envia o próprio id: ele vem do token. Desde a v0.1.8 o aluno vê os treinos de **todos** os seus vínculos ativos.
+
+### Execução por exercício (v0.1.8)
+| Método | Rota | Corpo | Resposta |
+|---|---|---|---|
+| GET | `/me/workouts/{id}/execution` | — | 200 execução em andamento; **204** se não houver |
+| POST | `/me/workouts/{id}/execution` | — | **201** inicia (fotografa a prescrição); **200** se já havia uma em andamento (retoma) |
+| PUT | `/me/workouts/{id}/execution/exercises/{position}` | `{ "reps": [10, 10, 8], "note"?: "..." }` (1–50 séries, 1–500 reps, nota ≤ 300) | 200 execução atualizada |
+| DELETE | `/me/workouts/{id}/execution/exercises/{position}` | — | 200, volta o exercício a pendente |
+| POST | `/me/workouts/{id}/execution/finish` | header `Idempotency-Key` (obrigatório) | **201** conclusão (cria `workout_sessions`); 200 + `Idempotent-Replayed` na repetição; **409** se faltar exercício ou não houver execução |
+
+Formato: `{id, workoutId, status: IN_PROGRESS|COMPLETED, startedAt, completedAt, sessionId, doneCount, total,
+exercises: [{position, exerciseId, name, muscleGroup, prescribedSets, prescribedReps, prescribedRest, done, performedReps, note, completedAt}]}`.
+Treino arquivado/de outro aluno → 404. Toda escrita trava a linha do treino (mesma trava da edição do personal).
+
+### Ficha, vínculos e evolução do aluno (v0.1.8)
+| Método | Rota | Resposta |
+|---|---|---|
+| GET/PUT | `/me/profile` | ficha (`{userId, name, username, birthDate, goal, updatedAt, updatedByName, current:{weightKg, weightMeasuredAt, heightCm, heightMeasuredAt}}`); PUT `{birthDate, goal}` |
+| GET/POST | `/me/measurements` | histórico; POST com `Idempotency-Key` (igual ao do personal) |
+| GET | `/me/link-requests` | convites pendentes recebidos (`{id, personal:{name,username}, createdAt}`) |
+| POST | `/me/link-requests/{id}/accept` | 200, vínculo `LINKED` **sem** permissões na ficha |
+| POST | `/me/link-requests/{id}/decline` | 204 |
+| GET | `/me/links` | vínculos ativos com permissões e quem/quando alterou |
+| PUT | `/me/links/{id}/permissions` | `{canViewMeasurements, canEditMeasurements}` (editar exige ver) |
+| GET | `/me/evolution?range=&tz=` | dashboard do próprio aluno (todos os vínculos) |
 
 ## Contrato de conclusão sem duplicação (STEP-20 deve seguir)
 

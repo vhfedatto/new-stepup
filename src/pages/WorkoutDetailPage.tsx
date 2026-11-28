@@ -11,7 +11,7 @@ import SwapIcon from '../components/SwapIcon'
 import WorkoutExerciseList from '../components/WorkoutExerciseList'
 import WorkoutHero from '../components/WorkoutHero'
 import { errorMessage } from '../services/api'
-import { archiveWorkout, deleteWorkoutPermanently, getWorkout, listWorkoutSessions, restoreWorkout, WorkoutDetail, WorkoutSession, WorkoutSummary } from '../services/workouts'
+import { archiveWorkout, deleteWorkoutPermanently, Execution, getWorkout, listWorkoutExecutions, listWorkoutSessions, restoreWorkout, WorkoutDetail, WorkoutSession, WorkoutSummary } from '../services/workouts'
 import { formatDate, formatDateTime } from '../utils/format'
 import { timeAgo } from '../utils/visual'
 
@@ -29,6 +29,8 @@ export default function WorkoutDetailPage() {
   const preview = (useLocation().state as { preview?: WorkoutSummary } | null)?.preview
   const [workout, setWorkout] = useState<WorkoutDetail | null>(null)
   const [sessions, setSessions] = useState<WorkoutSession[]>([])
+  // Detalhe por exercício (v0.1.8), por conclusão. Conclusões antigas não têm: aparecem só com a data.
+  const [executions, setExecutions] = useState<Map<number, Execution>>(new Map())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
@@ -42,8 +44,13 @@ export default function WorkoutDetailPage() {
     let active = true
     setLoading(true)
     setError('')
-    Promise.all([getWorkout(id), listWorkoutSessions(id)])
-      .then(([item, list]) => { if (active) { setWorkout(item); setSessions(list) } })
+    Promise.all([getWorkout(id), listWorkoutSessions(id), listWorkoutExecutions(id).catch(() => [] as Execution[])])
+      .then(([item, list, details]) => {
+        if (!active) return
+        setWorkout(item)
+        setSessions(list)
+        setExecutions(new Map(details.filter(e => e.sessionId !== null).map(e => [e.sessionId as number, e])))
+      })
       .catch(err => { if (active) setError(errorMessage(err, 'Não foi possível carregar o treino.')) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -165,7 +172,20 @@ export default function WorkoutDetailPage() {
                   <ol className="timeline">
                     {visibleSessions.map(session => <li key={session.id}>
                       <span className="timeline-dot" aria-hidden="true"><CheckCircle size={14} weight="fill" /></span>
-                      <span className="timeline-copy"><strong>Concluído em {formatDateTime(session.completedAt)}</strong><small>{timeAgo(session.completedAt)}</small></span>
+                      <span className="timeline-copy">
+                        <strong>Concluído em {formatDateTime(session.completedAt)}</strong>
+                        <small>{timeAgo(session.completedAt)}{executions.has(session.id) ? '' : ' · sem detalhe por exercício'}</small>
+                        {executions.has(session.id) && <details className="session-detail">
+                          <summary>Ver exercícios registrados</summary>
+                          <ul>
+                            {executions.get(session.id)!.exercises.map(item => <li key={item.position}>
+                              <span>{item.position}. {item.name}</span>
+                              <b>{item.performedReps ? `${item.performedReps.join(' · ')} reps` : '—'}</b>
+                              <small>prescrito {item.prescribedSets}×{item.prescribedReps}{item.note ? ` · “${item.note}”` : ''}</small>
+                            </li>)}
+                          </ul>
+                        </details>}
+                      </span>
                     </li>)}
                   </ol>
                   {sessions.length > 5 && <button className="button secondary session-more" type="button" onClick={() => setShowAllSessions(value => !value)}>{showAllSessions ? 'Mostrar menos' : `Ver todas (${sessions.length})`}</button>}

@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.tuple;
 @IntegrationTest
 class MigrationUpgradeIntegrationTest {
 
-    private static final String LATEST = "7";
+    private static final String LATEST = "10";
 
     @Autowired
     DataSource dataSource;
@@ -131,6 +131,14 @@ class MigrationUpgradeIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT email FROM " + s + ".users WHERE id = ?", String.class, personal))
                 .isEqualTo("personal@mail.com");
 
+        // V8: contas antigas ganham @username derivado do e-mail ("personal" é reservado → "personal.user")
+        assertThat(jdbc.queryForList("SELECT username FROM " + s + ".users ORDER BY id", String.class))
+                .containsExactly("personal.user", "ana", "bia");
+        // V9: vínculos antigos (criados pelo personal) mantêm ver/editar a ficha; cada aluno ganha ficha vazia
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + s + ".students WHERE origin = 'CREATED' "
+                + "AND can_view_measurements AND can_edit_measurements", Long.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + s + ".student_profiles", Long.class)).isEqualTo(2);
+
         // o schema evoluído aceita o fluxo novo (exercício → treino → item → conclusão)
         long exercise = insert("INSERT INTO %s.exercises (personal_id, name) VALUES (" + personal + ", 'E') RETURNING id", s);
         long workout = insert("INSERT INTO %s.workouts (personal_id, student_id, name) VALUES ("
@@ -193,10 +201,10 @@ class MigrationUpgradeIntegrationTest {
     void seedDev_emBancoComDados_naoSobrescreveContasAlheias_eEIdempotente() {
         String s = schemaAt(LATEST);
         // banco que já foi usado sem o profile dev: ids 1..3 ocupados por contas reais
-        long real = insert("INSERT INTO %s.users (name, email, password_hash, role) "
-                + "VALUES ('Real', 'real@mail.com', 'HASH-REAL', 'PERSONAL') RETURNING id", s);
-        long outroReal = insert("INSERT INTO %s.users (name, email, password_hash, role) "
-                + "VALUES ('Real 2', 'real2@mail.com', 'HASH-REAL-2', 'STUDENT') RETURNING id", s);
+        long real = insert("INSERT INTO %s.users (name, email, username, password_hash, role) "
+                + "VALUES ('Real', 'real@mail.com', 'real', 'HASH-REAL', 'PERSONAL') RETURNING id", s);
+        long outroReal = insert("INSERT INTO %s.users (name, email, username, password_hash, role) "
+                + "VALUES ('Real 2', 'real2@mail.com', 'real2', 'HASH-REAL-2', 'STUDENT') RETURNING id", s);
         assertThat(real).isEqualTo(1);
 
         Flyway withSeed = config(s).locations("classpath:db/migration", "classpath:db/seed").load();

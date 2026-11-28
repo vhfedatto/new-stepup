@@ -4,6 +4,7 @@ import br.com.stepup.common.exception.ConflictException;
 import br.com.stepup.common.exception.NotFoundException;
 import br.com.stepup.exercise.Exercise;
 import br.com.stepup.exercise.ExerciseRepository;
+import br.com.stepup.execution.WorkoutExecutionRepository;
 import br.com.stepup.student.Student;
 import br.com.stepup.student.StudentRepository;
 import br.com.stepup.workout.dto.WorkoutExerciseRequest;
@@ -43,14 +44,17 @@ public class WorkoutService {
     private final StudentRepository students;
     private final ExerciseRepository exercises;
     private final WorkoutSummaries summaries;
+    private final WorkoutExecutionRepository executions;
 
     public WorkoutService(WorkoutRepository workouts, WorkoutSessionRepository sessions,
-                          StudentRepository students, ExerciseRepository exercises, WorkoutSummaries summaries) {
+                          StudentRepository students, ExerciseRepository exercises, WorkoutSummaries summaries,
+                          WorkoutExecutionRepository executions) {
         this.workouts = workouts;
         this.sessions = sessions;
         this.students = students;
         this.exercises = exercises;
         this.summaries = summaries;
+        this.executions = executions;
     }
 
     /**
@@ -117,14 +121,14 @@ public class WorkoutService {
         archive(personalId, id);
     }
 
-    /** Idempotente: arquivar um treino já arquivado não muda nada. */
+    /** Idempotente: arquivar um treino já arquivado não muda nada. Trava o treino (serializa com execução/conclusão). */
     public void archive(Long personalId, Long id) {
-        getOwned(personalId, id).deactivate();
+        locked(personalId, id).deactivate();
     }
 
     /** O aluno precisa estar ativo: treino de aluno desativado não volta a ficar disponível. */
     public WorkoutResponse restore(Long personalId, Long id) {
-        Workout workout = getOwned(personalId, id);
+        Workout workout = locked(personalId, id);
         if (!workout.getStudent().isActive()) {
             throw new ConflictException("O aluno deste treino está desativado; reative o aluno antes de restaurar o treino.");
         }
@@ -137,12 +141,16 @@ public class WorkoutService {
      * (ON DELETE CASCADE de workout_exercises); workout_sessions tem ON DELETE RESTRICT como segunda barreira.
      */
     public void deletePermanently(Long personalId, Long id) {
-        Workout workout = getOwned(personalId, id);
+        Workout workout = locked(personalId, id);
         long completions = sessions.countByWorkoutId(workout.getId());
         if (completions > 0) {
             throw new ConflictException("Este treino tem " + completions
                     + (completions == 1 ? " conclusão registrada" : " conclusões registradas")
                     + " e não pode ser excluído. Arquive-o para tirá-lo do aluno sem perder o histórico.");
+        }
+        // v0.1.8: execução (mesmo em andamento) também é registro do aluno: não se apaga.
+        if (executions.countByWorkoutId(workout.getId()) > 0) {
+            throw new ConflictException("O aluno já começou este treino e há exercícios registrados. Arquive-o em vez de excluir.");
         }
         workouts.delete(workout);
     }
@@ -153,7 +161,9 @@ public class WorkoutService {
      * podem continuar mesmo desativados.
      */
     public WorkoutResponse update(Long personalId, Long id, WorkoutUpdateRequest req) {
-        Workout workout = getOwned(personalId, id);
+        // v0.1.8: trava o treino ANTES de checar conclusões. Uma conclusão concorrente (que também trava)
+        // espera esta transação terminar, ou esta espera a conclusão e então vê completions > 0 → 409.
+        Workout workout = locked(personalId, id);
         workout.rename(req.name().trim());
 
         if (sameStructure(workout, req)) {
@@ -213,6 +223,10 @@ public class WorkoutService {
                 .stream()
                 .map(WorkoutSessionResponse::from)
                 .toList();
+    }
+
+    private Workout locked(Long personalId, Long id) {
+        return workouts.lockOwned(id, personalId).orElseThrow(() -> new NotFoundException("Treino", id));
     }
 
     private Workout getOwned(Long personalId, Long id) {

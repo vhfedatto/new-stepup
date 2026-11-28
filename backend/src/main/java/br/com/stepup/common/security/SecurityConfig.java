@@ -69,7 +69,7 @@ public class SecurityConfig {
                         // Qualquer método: um GET errado recebe 405 do MVC, não um 401 enganoso.
                         .requestMatchers("/auth/login").permitAll()
                         .requestMatchers("/actuator/health", "/error").permitAll()
-                        .requestMatchers("/students/**", "/exercises/**", "/workouts/**").hasRole(Role.PERSONAL.name())
+                        .requestMatchers("/students/**", "/exercises/**", "/workouts/**", "/link-requests/**").hasRole(Role.PERSONAL.name())
                         .requestMatchers("/me/**").hasRole(Role.STUDENT.name())
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth

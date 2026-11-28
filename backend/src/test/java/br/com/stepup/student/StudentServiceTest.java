@@ -6,7 +6,9 @@ import br.com.stepup.student.dto.StudentRequest;
 import br.com.stepup.student.dto.StudentResponse;
 import br.com.stepup.user.Role;
 import br.com.stepup.user.User;
+import br.com.stepup.profile.ProfileService;
 import br.com.stepup.user.UserRepository;
+import br.com.stepup.user.UsernameService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -39,11 +41,17 @@ class StudentServiceTest {
     @Mock
     private PasswordEncoder passwordEncoder;
 
+    @Mock
+    private UsernameService usernames;
+
+    @Mock
+    private ProfileService profiles;
+
     @InjectMocks
     private StudentService service;
 
     private StudentRequest request(String name, String email, String password) {
-        return new StudentRequest(name, email, password, "  ", LocalDate.of(2000, 5, 10), null);
+        return new StudentRequest(name, email, password, "  ", LocalDate.of(2000, 5, 10), null, null, null, null, null);
     }
 
     private Student student(String name, String email) {
@@ -54,6 +62,7 @@ class StudentServiceTest {
     void create_criaUsuarioStudentComSenhaHashEVinculaAoPersonal() {
         when(userRepository.existsByEmail("ana@mail.com")).thenReturn(false);
         when(passwordEncoder.encode("senha-123")).thenReturn("HASH");
+        when(usernames.generateFromName("  Ana Souza ")).thenReturn("ana.souza");
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
         when(repository.save(any(Student.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -67,6 +76,11 @@ class StudentServiceTest {
         assertThat(saved.getUser().getName()).isEqualTo("Ana Souza");
         assertThat(saved.getUser().getEmail()).isEqualTo("ana@mail.com");
         assertThat(saved.getUser().getPasswordHash()).isEqualTo("HASH"); // nunca a senha em texto
+        assertThat(saved.getUser().getUsername()).isEqualTo("ana.souza"); // v0.1.8: gerado do nome quando não informado
+        // vínculo criado pelo personal: origem CREATED com ver/editar a ficha concedidos (o aluno pode revogar)
+        assertThat(saved.getOrigin()).isEqualTo(LinkOrigin.CREATED);
+        assertThat(saved.canViewMeasurements()).isTrue();
+        assertThat(saved.canEditMeasurements()).isTrue();
         assertThat(saved.getPhone()).isNull(); // "  " vira null
         assertThat(res.email()).isEqualTo("ana@mail.com");
     }

@@ -7,8 +7,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 /**
- * Vínculo aluno ↔ personal + perfil. Nome, email e senha ficam no {@link User} (papel STUDENT),
- * que é quem faz login. Excluir = desativar (ver StudentService#delete).
+ * VÍNCULO aluno ↔ personal (v0.1.8: uma conta de aluno pode ter um vínculo por personal).
+ * Nome, email, senha e @username ficam no {@link User} (papel STUDENT), que é quem faz login.
+ * A ficha física pertence ao titular (student_profiles / body_measurements, por user_id);
+ * aqui ficam só as permissões que o aluno concede a ESTE personal. Excluir = desativar o vínculo.
  */
 @Entity
 @Table(name = "students")
@@ -38,6 +40,23 @@ public class Student {
     @Column(nullable = false)
     private boolean active = true;
 
+    /** CREATED = conta criada por este personal; LINKED = conta existente, vinculada por solicitação aceita. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10, updatable = false)
+    private LinkOrigin origin = LinkOrigin.CREATED;
+
+    @Column(name = "can_view_measurements", nullable = false)
+    private boolean canViewMeasurements;
+
+    @Column(name = "can_edit_measurements", nullable = false)
+    private boolean canEditMeasurements;
+
+    @Column(name = "permissions_updated_at")
+    private Instant permissionsUpdatedAt;
+
+    @Column(name = "permissions_updated_by")
+    private Long permissionsUpdatedBy;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -48,12 +67,44 @@ public class Student {
     protected Student() {
     }
 
+    /** Conta criada pelo personal: ver/editar a ficha concedidos (o aluno pode revogar). */
     public Student(User user, Long personalId, String phone, LocalDate birthDate, String notes) {
         this.user = user;
         this.personalId = personalId;
         this.phone = phone;
         this.birthDate = birthDate;
         this.notes = notes;
+        this.origin = LinkOrigin.CREATED;
+        this.canViewMeasurements = true;
+        this.canEditMeasurements = true;
+    }
+
+    /** Vínculo por solicitação aceita: nenhuma permissão sobre a ficha até o aluno conceder. */
+    public static Student linked(User user, Long personalId) {
+        Student link = new Student();
+        link.user = user;
+        link.personalId = personalId;
+        link.origin = LinkOrigin.LINKED;
+        link.canViewMeasurements = false;
+        link.canEditMeasurements = false;
+        return link;
+    }
+
+    /** Só o aluno (titular) chama. Editar implica visualizar; revogar a visualização revoga a edição. */
+    public void setPermissions(boolean view, boolean edit, Long byUserId) {
+        this.canViewMeasurements = view || edit;
+        this.canEditMeasurements = edit;
+        this.permissionsUpdatedAt = Instant.now();
+        this.permissionsUpdatedBy = byUserId;
+    }
+
+    /** Novo vínculo aceito sobre um vínculo antigo encerrado: reativa sem permissões sobre a ficha. */
+    public void relink() {
+        this.active = true;
+        this.canViewMeasurements = false;
+        this.canEditMeasurements = false;
+        this.permissionsUpdatedAt = Instant.now();
+        this.permissionsUpdatedBy = user.getId();
     }
 
     /** Atualiza apenas o perfil. id, user, personalId e createdAt ficam protegidos. */
@@ -63,10 +114,15 @@ public class Student {
         this.notes = notes;
     }
 
-    /** Desativa aluno e login. Treinos e conclusões continuam no banco como histórico. */
-    public void deactivate() {
+    /**
+     * Encerra o vínculo. O login só é desativado se {@code deactivateAccount} (decidido pelo service:
+     * conta criada por este personal e sem outros vínculos ativos). Treinos e conclusões ficam no banco.
+     */
+    public void deactivate(boolean deactivateAccount) {
         this.active = false;
-        this.user.deactivate();
+        if (deactivateAccount) {
+            this.user.deactivate();
+        }
     }
 
     @PrePersist
@@ -88,6 +144,11 @@ public class Student {
     public LocalDate getBirthDate() { return birthDate; }
     public String getNotes() { return notes; }
     public boolean isActive() { return active; }
+    public LinkOrigin getOrigin() { return origin; }
+    public boolean canViewMeasurements() { return active && canViewMeasurements; }
+    public boolean canEditMeasurements() { return active && canEditMeasurements; }
+    public Instant getPermissionsUpdatedAt() { return permissionsUpdatedAt; }
+    public Long getPermissionsUpdatedBy() { return permissionsUpdatedBy; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

@@ -141,6 +141,63 @@ function pendingCompletionKey(workoutId: number | string) {
  * repetição desta tentativa (duplo clique, retry, recarregar a página) e descartada após o sucesso.
  * replayed = a API reconheceu a chave e devolveu a conclusão original (não criou outra).
  */
+// ---------------------------------------------------------------- execução por exercício (v0.1.8)
+
+export interface ExecutionItem {
+  position: number
+  exerciseId: number
+  name: string
+  muscleGroup: string | null
+  prescribedSets: number
+  prescribedReps: number
+  prescribedRest: number | null
+  done: boolean
+  performedReps: number[] | null
+  note: string | null
+  completedAt: string | null
+}
+
+export interface Execution {
+  id: number
+  workoutId: number
+  status: 'IN_PROGRESS' | 'COMPLETED'
+  startedAt: string
+  completedAt: string | null
+  sessionId: number | null
+  doneCount: number
+  total: number
+  exercises: ExecutionItem[]
+}
+
+/** Execução em andamento, ou null se o treino ainda não foi iniciado (API responde 204). */
+export async function getExecution(workoutId: number | string): Promise<Execution | null> {
+  return (await apiRequest<Execution | undefined>(`/me/workouts/${workoutId}/execution`)) ?? null
+}
+
+/** Inicia ou retoma (a API devolve a execução em andamento, se houver). */
+export const startExecution = (workoutId: number | string) =>
+  apiRequest<Execution>(`/me/workouts/${workoutId}/execution`, { method: 'POST' })
+
+/** Registro explícito de um exercício: repetições de cada série feita. */
+export const recordExercise = (workoutId: number | string, position: number, reps: number[], note?: string) =>
+  apiRequest<Execution>(`/me/workouts/${workoutId}/execution/exercises/${position}`, { method: 'PUT', body: { reps, note: note || undefined } })
+
+export const undoExercise = (workoutId: number | string, position: number) =>
+  apiRequest<Execution>(`/me/workouts/${workoutId}/execution/exercises/${position}`, { method: 'DELETE' })
+
+/** Finaliza com a mesma idempotência da conclusão: a chave pendente sobrevive a retry/recarga até o sucesso. */
+export async function finishExecution(workoutId: number | string): Promise<{ execution: Execution; replayed: boolean }> {
+  const key = pendingCompletionKey(workoutId)
+  const response = await apiFetch(`/me/workouts/${workoutId}/execution/finish`, { method: 'POST', headers: { 'Idempotency-Key': key } })
+  const execution = await response.json() as Execution
+  try { sessionStorage.removeItem(pendingKey(workoutId)) } catch { /* sem storage */ }
+  return { execution, replayed: response.headers.get('Idempotent-Replayed') === 'true' }
+}
+
+/** Personal: conclusões detalhadas de um treino (mais recentes primeiro). */
+export const listWorkoutExecutions = (workoutId: number | string) =>
+  listArray<Execution>(`/workouts/${workoutId}/executions`)
+
 export async function completeWorkout(workoutId: number | string): Promise<{ session: WorkoutSession; replayed: boolean }> {
   const key = pendingCompletionKey(workoutId)
   const response = await apiFetch(`/me/workouts/${workoutId}/sessions`, { method: 'POST', headers: { 'Idempotency-Key': key } })

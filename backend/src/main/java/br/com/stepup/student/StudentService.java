@@ -5,8 +5,13 @@ import br.com.stepup.common.exception.NotFoundException;
 import br.com.stepup.student.dto.StudentRequest;
 import br.com.stepup.student.dto.StudentResponse;
 import br.com.stepup.user.Role;
+import br.com.stepup.profile.ProfileService;
+import br.com.stepup.profile.dto.MeasurementRequest;
+import br.com.stepup.profile.dto.ProfileRequest;
 import br.com.stepup.user.User;
+import br.com.stepup.user.UsernameService;
 import br.com.stepup.user.UserRepository;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,11 +25,16 @@ public class StudentService {
     private final StudentRepository repository;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final UsernameService usernames;
+    private final ProfileService profiles;
 
-    public StudentService(StudentRepository repository, UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public StudentService(StudentRepository repository, UserRepository userRepository, PasswordEncoder passwordEncoder,
+                          UsernameService usernames, ProfileService profiles) {
         this.repository = repository;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.usernames = usernames;
+        this.profiles = profiles;
     }
 
     @Transactional(readOnly = true)
@@ -47,8 +57,11 @@ public class StudentService {
         if (userRepository.existsByEmail(email)) {
             throw new ConflictException("Já existe um usuário com o email " + email);
         }
+        String username = (req.username() == null || req.username().isBlank())
+                ? usernames.generateFromName(req.name())
+                : usernames.requireAvailable(req.username());
         User user = userRepository.save(
-                new User(req.name().trim(), email, passwordEncoder.encode(req.password()), Role.STUDENT));
+                new User(req.name().trim(), email, username, passwordEncoder.encode(req.password()), Role.STUDENT));
         Student student = new Student(
                 user,
                 personalId,
@@ -56,11 +69,19 @@ public class StudentService {
                 req.birthDate(),
                 blankToNull(req.notes())
         );
-        return StudentResponse.from(repository.save(student));
+        Student saved = repository.save(student);
+        // Ficha inicial opcional: medidas viram o primeiro registro do histórico (autor = personal).
+        profiles.setInitialProfile(user.getId(), new ProfileRequest(req.birthDate(), req.goal()), personalId);
+        profiles.recordInitial(user.getId(), personalId, new MeasurementRequest(req.weightKg(), req.heightCm(), null));
+        return StudentResponse.from(saved);
     }
 
     public StudentResponse update(Long personalId, Long id, StudentRequest req) {
         Student student = getOwned(personalId, id);
+        // Conta vinculada por solicitação pertence ao aluno: o personal não altera nome, e-mail nem senha dela.
+        if (student.getOrigin() == LinkOrigin.LINKED) {
+            throw new AccessDeniedException("Este aluno tem conta própria: só ele altera nome, e-mail e senha.");
+        }
         User user = student.getUser();
         String email = User.normalizeEmail(req.email());
         if (userRepository.existsByEmailAndIdNot(email, user.getId())) {
@@ -81,11 +102,14 @@ public class StudentService {
     }
 
     /**
-     * Exclusão lógica: aluno some das listagens e perde o login, mas treinos e conclusões
-     * ficam no banco (histórico). O email continua reservado — reativação fica para depois do MVP.
+     * Encerra o vínculo: o aluno some das listagens deste personal; treinos e conclusões ficam no banco.
+     * O LOGIN só é desativado se a conta foi criada por este personal (CREATED) e não há outro vínculo ativo
+     * — uma conta vinculada por solicitação, ou que treina com outro personal, continua funcionando.
      */
     public void delete(Long personalId, Long id) {
-        getOwned(personalId, id).deactivate();
+        Student link = getOwned(personalId, id);
+        boolean otherLinks = repository.countByUserIdAndActiveTrueAndIdNot(link.getUser().getId(), link.getId()) > 0;
+        link.deactivate(link.getOrigin() == LinkOrigin.CREATED && !otherLinks);
     }
 
     private Student getOwned(Long personalId, Long id) {

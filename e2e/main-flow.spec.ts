@@ -73,7 +73,12 @@ test.describe('STEP-18 — fluxo principal Front → API → Banco', () => {
     await page.locator('a.workout-card').filter({ hasText: workoutName }).click()
     await expect(page).toHaveURL(/\/my-workouts\/\d+$/)
     await expect(page.getByRole('heading', { name: workoutName })).toBeVisible()
-    await page.getByRole('button', { name: 'Concluir treino' }).click()
+    // v0.1.8: execução por exercício (Iniciar → registrar → Finalizar); nada é registrado sem ação explícita.
+    await page.getByRole('button', { name: 'Iniciar treino' }).click()
+    await expect(page.getByText('0 de 1 exercícios feitos')).toBeVisible()
+    await page.getByRole('button', { name: 'Concluir como prescrito' }).click()
+    await expect(page.getByText('1 de 1 exercícios feitos')).toBeVisible()
+    await page.getByRole('button', { name: 'Finalizar treino' }).click()
     await expect(page.getByRole('status')).toContainText('Treino concluído!')
 
     // O aluno seed não deve enxergar o treino recém-atribuído a outro aluno.
@@ -94,6 +99,8 @@ test.describe('STEP-18 — fluxo principal Front → API → Banco', () => {
     await personalPage.goto(workoutUrl)
     await expect(personalPage.getByRole('heading', { name: /Conclusões \(1\)/ })).toBeVisible()
     await expect(personalPage.getByText('Concluído em')).toBeVisible()
+    await personalPage.getByText('Ver exercícios registrados').click()
+    await expect(personalPage.locator('.session-detail')).toContainText(exerciseName)
     await personalContext.close()
   })
 
@@ -111,7 +118,7 @@ test.describe('STEP-18 — fluxo principal Front → API → Banco', () => {
     await expect(page).toHaveURL(/\/login$/)
   })
 
-  test('personal edita e exclui aluno e exercÃ­cio pela interface', async ({ page }) => {
+  test('personal edita e exclui aluno e exercício pela interface', async ({ page }) => {
     const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`
     const studentName = `Aluno CRUD ${suffix}`
     const editedStudentName = `${studentName} Editado`

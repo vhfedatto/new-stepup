@@ -37,7 +37,7 @@ class SchemaMigrationIntegrationTest {
         List<String> versions = jdbc.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank",
                 String.class);
-        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10");
 
         // Perfil test não carrega db/seed: nenhum usuário de demonstração.
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email LIKE '%@stepup.dev'", Long.class)).isZero();
@@ -53,10 +53,14 @@ class SchemaMigrationIntegrationTest {
     void timestamps_saoComFusoHorario() {
         List<Map<String, Object>> cols = jdbc.queryForList("""
                 SELECT table_name, column_name, data_type FROM information_schema.columns
-                WHERE table_schema = 'public' AND column_name IN ('created_at', 'updated_at', 'completed_at')
+                WHERE table_schema = 'public' AND column_name IN ('created_at', 'updated_at', 'completed_at',
+                    'started_at', 'responded_at', 'measured_at', 'permissions_updated_at')
                 """);
-        // users.created_at, students.created_at/updated_at, exercises, workouts, workout_sessions.completed_at
-        assertThat(cols).hasSize(6);
+        // V1–V7: users.created_at, students.created_at/updated_at, exercises, workouts, workout_sessions.completed_at
+        // V9: students.permissions_updated_at, link_requests.created_at/responded_at, student_profiles.updated_at,
+        //     body_measurements.measured_at/created_at
+        // V10: workout_executions.started_at/completed_at, execution_exercises.completed_at
+        assertThat(cols).hasSize(15);
         assertThat(cols).allSatisfy(c -> assertThat(c.get("data_type")).isEqualTo("timestamp with time zone"));
     }
 
@@ -225,8 +229,10 @@ class SchemaMigrationIntegrationTest {
     }
 
     private long user(String email, String role) {
-        return jdbc.queryForObject("INSERT INTO users (name, email, password_hash, role) VALUES ('T', ?, 'x', ?) RETURNING id",
-                Long.class, email, role);
+        // V8: username obrigatório e único
+        String username = "u" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        return jdbc.queryForObject("INSERT INTO users (name, email, username, password_hash, role) VALUES ('T', ?, ?, 'x', ?) RETURNING id",
+                Long.class, email, username, role);
     }
 
     private long student(long userId, long personalId) {

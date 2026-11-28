@@ -1,4 +1,5 @@
 import { ApiError, apiRequest } from './api'
+import type { TrainingGoal } from './profile'
 
 export interface Student {
   id: number
@@ -9,10 +10,24 @@ export interface Student {
   notes: string | null
   createdAt: string
   updatedAt: string
+  /** v0.1.8 */
+  username: string
+  origin: 'CREATED' | 'LINKED'
+  canViewMeasurements: boolean
+  canEditMeasurements: boolean
 }
 
 /** password: obrigatória no cadastro (login inicial do aluno); na edição, vazia = manter a atual. */
-export type StudentInput = { name: string; email: string; password?: string }
+export type StudentInput = {
+  name: string
+  email: string
+  password?: string
+  /** Só no cadastro (v0.1.8): @username opcional e ficha inicial opcional. */
+  username?: string
+  goal?: TrainingGoal
+  weightKg?: number
+  heightCm?: number
+}
 
 export function listStudents() {
   return apiRequest<unknown>('/students').then(value => {

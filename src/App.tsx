@@ -14,6 +14,9 @@ import Settings from './pages/Settings'
 import WorkoutDetailPage from './pages/WorkoutDetailPage'
 import MyWorkouts from './pages/MyWorkouts'
 import MyWorkoutDetail from './pages/MyWorkoutDetail'
+import MyEvolution from './pages/MyEvolution'
+import MyProfile from './pages/MyProfile'
+import LinkStudent from './pages/LinkStudent'
 import { getSession, homePathFor } from './services/session'
 
 function HomeRedirect() {
@@ -29,6 +32,7 @@ export default function App() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/students" element={<Students />} />
         <Route path="/students/new" element={<StudentForm />} />
+        <Route path="/students/link" element={<LinkStudent />} />
         <Route path="/students/:id" element={<StudentDetail />} />
         <Route path="/students/:id/edit" element={<StudentForm />} />
         <Route path="/exercises" element={<Exercises />} />
@@ -45,6 +49,8 @@ export default function App() {
       <Route element={<ProtectedRoute role="STUDENT" />}>
         <Route path="/my-workouts" element={<MyWorkouts />} />
         <Route path="/my-workouts/:id" element={<MyWorkoutDetail />} />
+        <Route path="/my-evolution" element={<MyEvolution />} />
+        <Route path="/my-profile" element={<MyProfile />} />
       </Route>
       <Route path="*" element={<HomeRedirect />} />
     </Route>

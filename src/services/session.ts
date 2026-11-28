@@ -1,5 +1,5 @@
 export type Role = 'PERSONAL' | 'STUDENT'
-export type SessionUser = { id: number; name: string; email: string; role: Role }
+export type SessionUser = { id: number; name: string; email: string; username?: string; role: Role }
 export type AuthSession = { token: string; expiresAt: string; user: SessionUser }
 
 const SESSION_KEY = 'stepup.session'

@@ -19,6 +19,14 @@ public interface WorkoutSessionRepository extends JpaRepository<WorkoutSession, 
     /** Regras de edição estrutural e exclusão física: treino com conclusão é histórico. */
     long countByWorkoutId(Long workoutId);
 
+    /** Dashboards (v0.1.8): conclusões dos treinos de um conjunto de vínculos, em ordem cronológica. */
+    @Query("""
+            SELECT s FROM WorkoutSession s JOIN FETCH s.workout w
+            WHERE w.student.id IN :studentIds
+            ORDER BY s.completedAt ASC, s.id ASC
+            """)
+    List<WorkoutSession> findAllForStudents(@Param("studentIds") Collection<Long> studentIds);
+
     /**
      * Grava a conclusão só se a chave ainda não foi usada neste treino. Seguro sob concorrência:
      * duas transações com a mesma chave esperam uma pela outra na UNIQUE (workout_id, request_id)
