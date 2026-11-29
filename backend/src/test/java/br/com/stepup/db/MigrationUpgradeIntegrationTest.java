@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.tuple;
 @IntegrationTest
 class MigrationUpgradeIntegrationTest {
 
-    private static final String LATEST = "11";
+    private static final String LATEST = "12";
 
     @Autowired
     DataSource dataSource;
@@ -195,6 +195,41 @@ class MigrationUpgradeIntegrationTest {
         assertThat(rows).extracting(r -> r.get("request_id")).doesNotContainNull().doesNotHaveDuplicates();
     }
 
+    // ================================================================ V11 -> V12 (anamnese e nutrição)
+
+    @Test
+    void v11ComVinculosSolicitacoesEMedidas_V12PreservaTudo_eNaoConcedeNadaNovo() {
+        String s = schemaAt("11");
+        long personalId = insert("INSERT INTO %s.users (name, email, username, password_hash, role) "
+                + "VALUES ('P', 'p11@mail.com', 'p11', 'x', 'PERSONAL') RETURNING id", s);
+        long aluno = insert("INSERT INTO %s.users (name, email, username, password_hash, role) "
+                + "VALUES ('A', 'a11@mail.com', 'a11', 'x', 'STUDENT') RETURNING id", s);
+        long link = insert("INSERT INTO %s.students (user_id, personal_id, origin, can_view_measurements, can_edit_measurements) "
+                + "VALUES (" + aluno + ", " + personalId + ", 'CREATED', TRUE, TRUE) RETURNING id", s);
+        insert("INSERT INTO %s.link_requests (personal_id, student_user_id, status, responded_at) "
+                + "VALUES (" + personalId + ", " + aluno + ", 'ACCEPTED', now()) RETURNING id", s);
+        insert("INSERT INTO %s.body_measurements (user_id, weight_kg, height_cm, recorded_by, source, request_id) "
+                + "VALUES (" + aluno + ", 70.0, 170.0, " + personalId + ", 'PERSONAL', gen_random_uuid()) RETURNING id", s);
+
+        flyway(s).migrate();
+
+        assertThat(currentVersion(s)).isEqualTo("12");
+        // vínculo de treino: permissões da ficha preservadas; escopos da anamnese desligados
+        assertThat(jdbc.queryForMap("SELECT can_view_measurements, can_edit_measurements, can_view_anamnesis_activity, "
+                + "can_view_anamnesis_health, can_view_anamnesis_nutrition FROM " + s + ".students WHERE id = ?", link))
+                .containsEntry("can_view_measurements", true).containsEntry("can_edit_measurements", true)
+                .containsEntry("can_view_anamnesis_activity", false).containsEntry("can_view_anamnesis_health", false)
+                .containsEntry("can_view_anamnesis_nutrition", false);
+        // solicitações existentes = treino; medidas intactas; nenhuma anamnese criada
+        assertThat(jdbc.queryForList("SELECT kind FROM " + s + ".link_requests", String.class)).containsExactly("TRAINING");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + s + ".body_measurements WHERE user_id = ?", Long.class, aluno)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + s + ".anamneses", Long.class)).isZero();
+        // novo papel aceito; papel inválido continua recusado
+        insert("INSERT INTO %s.users (name, email, username, password_hash, role) VALUES ('N', 'n12@mail.com', 'n12', 'x', 'NUTRITIONIST') RETURNING id", s);
+        assertThatThrownBy(() -> insert("INSERT INTO %s.users (name, email, username, password_hash, role) "
+                + "VALUES ('X', 'x12@mail.com', 'x12', 'x', 'ADMIN') RETURNING id", s)).hasStackTraceContaining("ck_users_role");
+    }
+
     // ================================================================ seed de desenvolvimento (profile dev)
 
     @Test
@@ -213,8 +248,11 @@ class MigrationUpgradeIntegrationTest {
 
         assertThat(jdbc.queryForList("SELECT password_hash FROM " + s + ".users WHERE id IN (?, ?) ORDER BY id",
                 String.class, real, outroReal)).containsExactly("HASH-REAL", "HASH-REAL-2");
+        // v0.1.1: + nutricionista demo (4 contas)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + s + ".users WHERE email LIKE '%@stepup.dev'", Long.class))
-                .isEqualTo(3);
+                .isEqualTo(4);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + s + ".nutritionist_profiles np JOIN " + s
+                + ".users u ON u.id = np.user_id WHERE u.email = 'nutri@stepup.dev' AND u.role = 'NUTRITIONIST'", Long.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT p.email FROM " + s + ".students st "
                 + "JOIN " + s + ".users a ON a.id = st.user_id JOIN " + s + ".users p ON p.id = st.personal_id "
                 + "WHERE a.email = 'aluno@stepup.dev'", String.class)).isEqualTo("personal@stepup.dev");

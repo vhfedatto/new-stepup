@@ -142,6 +142,18 @@ public class ProfileService {
         profileOf(studentUserId).update(req.birthDate(), req.goal(), personalId);
     }
 
+    // ---------------------------------------------------------------- outros profissionais (v0.1.1)
+
+    /**
+     * Ficha atual (nascimento, objetivo, peso e altura vigentes) para um leitor JÁ AUTORIZADO por quem chama
+     * (ex.: nutricionista com permissão de ver medidas no vínculo de nutrição). Mesma fonte de verdade do aluno
+     * e do personal; somente leitura.
+     */
+    @Transactional(readOnly = true)
+    public ProfileResponse currentProfileOf(Long userId) {
+        return view(userId);
+    }
+
     // ---------------------------------------------------------------- comum
 
     /** created = false quando a chave já tinha sido usada (resposta é a medida original). */

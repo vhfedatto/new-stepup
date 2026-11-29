@@ -17,7 +17,8 @@ public final class Usernames {
     /** Nomes que confundem (sistema, papéis) ou são do sistema (prefixo stepup). */
     private static final Set<String> RESERVED = Set.of(
             "admin", "administrador", "root", "suporte", "support", "sistema", "system", "api", "me", "null",
-            "undefined", "personal", "aluno", "student", "help", "ajuda", "login", "settings", "ajustes");
+            "undefined", "personal", "aluno", "student", "help", "ajuda", "login", "settings", "ajustes",
+            "nutricionista", "nutritionist", "nutricao", "nutrition");
 
     private Usernames() {
     }

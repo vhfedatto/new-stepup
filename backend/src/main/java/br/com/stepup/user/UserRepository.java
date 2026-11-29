@@ -16,6 +16,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     /** O username deve chegar normalizado ({@link Usernames#normalize}). */
     boolean existsByUsername(String username);
 
-    /** Vinculação: só contas de ALUNO ativas são encontráveis por @username. */
+    /** Vinculação (personal ou nutricionista): só contas de ALUNO ativas são encontráveis por @username. */
     Optional<User> findByUsernameAndRoleAndActiveTrue(String username, Role role);
 }

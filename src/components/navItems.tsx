@@ -1,8 +1,8 @@
-import { Barbell, ChartLineUp, ClipboardText, House, ListChecks, UserCircle, UsersThree } from '@phosphor-icons/react'
+import { Barbell, ChartLineUp, ClipboardText, House, ListChecks, Notebook, UserCircle, UsersThree } from '@phosphor-icons/react'
 import { ReactNode } from 'react'
 import { Role } from '../services/session'
 
-export type NavItem = { to: string; label: string; icon: (size: number) => ReactNode; /** Mostra o selo de convites pendentes. */ badge?: 'linkRequests' }
+export type NavItem = { to: string; label: string; icon: (size: number) => ReactNode; /** Mostra o selo de convites pendentes. */ badge?: 'linkRequests'; /** Só ativo na rota exata (início com sub-rotas). */ end?: boolean }
 
 const personalItems: NavItem[] = [
   { to: '/dashboard', label: 'Início', icon: size => <House size={size} weight="duotone" /> },
@@ -18,8 +18,18 @@ const studentItems: NavItem[] = [
   { to: '/my-profile', label: 'Perfil', icon: size => <UserCircle size={size} weight="duotone" />, badge: 'linkRequests' },
 ]
 
+/** Nutricionista (v1.2.0 / v0.1.1): início, alunos vinculados, anamneses autorizadas e perfil. */
+const nutritionistItems: NavItem[] = [
+  { to: '/nutrition', label: 'Início', icon: size => <House size={size} weight="duotone" />, end: true },
+  { to: '/nutrition/clients', label: 'Alunos', icon: size => <UsersThree size={size} weight="duotone" /> },
+  { to: '/nutrition/anamneses', label: 'Anamnese', icon: size => <Notebook size={size} weight="duotone" /> },
+  { to: '/nutrition/profile', label: 'Meu perfil', icon: size => <UserCircle size={size} weight="duotone" /> },
+]
+
 export function navItemsFor(role: Role | undefined) {
-  return role === 'STUDENT' ? studentItems : personalItems
+  if (role === 'STUDENT') return studentItems
+  if (role === 'NUTRITIONIST') return nutritionistItems
+  return personalItems
 }
 
 /** Navegação inferior só faz sentido com mais de um destino. */

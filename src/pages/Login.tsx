@@ -11,8 +11,8 @@ type LoginState = { from?: Location; expired?: boolean } | null
 /** Volta para a página que pediu login, se ela for da área do papel que entrou. */
 function destinationFor(role: Role, state: LoginState) {
   const from = state?.from?.pathname
-  const studentArea = from?.startsWith('/my-workouts')
-  if (from && from !== '/login' && (role === 'STUDENT') === Boolean(studentArea)) return from + (state?.from?.search ?? '')
+  const areaOf = (path: string) => path.startsWith('/my-') ? 'STUDENT' : path.startsWith('/nutrition') ? 'NUTRITIONIST' : path === '/settings' ? role : 'PERSONAL'
+  if (from && from !== '/login' && areaOf(from) === role) return from + (state?.from?.search ?? '')
   return homePathFor(role)
 }
 

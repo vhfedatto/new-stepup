@@ -1,5 +1,6 @@
 package br.com.stepup.student;
 
+import br.com.stepup.anamnesis.AnamnesisScopes;
 import br.com.stepup.user.User;
 import jakarta.persistence.*;
 
@@ -54,6 +55,16 @@ public class Student {
     @Column(name = "can_edit_measurements", nullable = false)
     private boolean canEditMeasurements;
 
+    /** v0.1.1 — escopos da anamnese concedidos a este personal (V12). Sempre começam desligados. */
+    @Column(name = "can_view_anamnesis_activity", nullable = false)
+    private boolean canViewAnamnesisActivity;
+
+    @Column(name = "can_view_anamnesis_health", nullable = false)
+    private boolean canViewAnamnesisHealth;
+
+    @Column(name = "can_view_anamnesis_nutrition", nullable = false)
+    private boolean canViewAnamnesisNutrition;
+
     @Column(name = "permissions_updated_at")
     private Instant permissionsUpdatedAt;
 
@@ -101,6 +112,15 @@ public class Student {
         this.permissionsUpdatedBy = byUserId;
     }
 
+    /** v0.1.1 — só o aluno (titular) chama. Independente das permissões da ficha física. */
+    public void setAnamnesisScopes(AnamnesisScopes scopes, Long byUserId) {
+        this.canViewAnamnesisActivity = scopes.activity();
+        this.canViewAnamnesisHealth = scopes.health();
+        this.canViewAnamnesisNutrition = scopes.nutrition();
+        this.permissionsUpdatedAt = Instant.now();
+        this.permissionsUpdatedBy = byUserId;
+    }
+
     /**
      * Novo vínculo aceito sobre um vínculo antigo encerrado: reativa sem permissões sobre a ficha.
      * v0.1.10: passa a valer como LINKED. A conta seguiu ativa sem este personal (pertence ao aluno) e voltou
@@ -112,6 +132,9 @@ public class Student {
         this.origin = LinkOrigin.LINKED;
         this.canViewMeasurements = false;
         this.canEditMeasurements = false;
+        this.canViewAnamnesisActivity = false;
+        this.canViewAnamnesisHealth = false;
+        this.canViewAnamnesisNutrition = false;
         this.permissionsUpdatedAt = Instant.now();
         this.permissionsUpdatedBy = user.getId();
     }
@@ -156,6 +179,10 @@ public class Student {
     public LinkOrigin getOrigin() { return origin; }
     public boolean canViewMeasurements() { return active && canViewMeasurements; }
     public boolean canEditMeasurements() { return active && canEditMeasurements; }
+    /** Vínculo encerrado não concede nada. */
+    public AnamnesisScopes anamnesisScopes() {
+        return active ? new AnamnesisScopes(canViewAnamnesisActivity, canViewAnamnesisHealth, canViewAnamnesisNutrition) : AnamnesisScopes.NONE;
+    }
     public Instant getPermissionsUpdatedAt() { return permissionsUpdatedAt; }
     public Long getPermissionsUpdatedBy() { return permissionsUpdatedBy; }
     public Instant getCreatedAt() { return createdAt; }

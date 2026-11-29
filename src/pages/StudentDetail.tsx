@@ -2,6 +2,7 @@ import { CalendarBlank, ChartLineUp, CheckCircle, ClipboardText, Info, LockSimpl
 import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import BackLink, { useBackTarget } from '../components/BackLink'
+import SharedAnamnesisPanel from '../components/anamnesis/SharedAnamnesisPanel'
 import EvolutionView from '../components/EvolutionView'
 import FeedbackBanner, { Feedback, useRouteFeedback } from '../components/FeedbackBanner'
 import { FichaEditDialog, FichaStatus, FichaSummary, MeasurementDialog, MeasurementHistory, WeightTrend } from '../components/profile/ProfileParts'
@@ -10,6 +11,7 @@ import SectionHeader from '../components/SectionHeader'
 import StateMessage from '../components/StateMessage'
 import StudentAvatar from '../components/StudentAvatar'
 import WorkoutSummaryList from '../components/WorkoutSummaryList'
+import { getStudentAnamnesis } from '../services/anamnesis'
 import { errorMessage } from '../services/api'
 import { Evolution, EvolutionRange, getStudentEvolution } from '../services/evolution'
 import { getStudentProfile, listStudentMeasurements, Measurement, PersonalProfile, studentMeasurementOps, updateStudentProfile } from '../services/profile'
@@ -19,13 +21,15 @@ import { formatDate, formatDateTime, plural } from '../utils/format'
 import { timeAgo } from '../utils/visual'
 import { formatNumber } from '../components/charts/Charts'
 
-type Tab = 'overview' | 'workouts' | 'evolution' | 'ficha'
+type Tab = 'overview' | 'workouts' | 'evolution' | 'ficha' | 'anamnese'
 const TABS: { value: Tab; label: string }[] = [
   { value: 'overview', label: 'Visão geral' },
   { value: 'workouts', label: 'Treinos' },
   { value: 'evolution', label: 'Evolução' },
   { value: 'ficha', label: 'Ficha' },
+  { value: 'anamnese', label: 'Anamnese' },
 ]
+
 
 type Attention = { key: string; icon: ReactNode; title: string; text: string; to?: string; tab?: Tab }
 
@@ -207,6 +211,7 @@ export default function StudentDetail() {
   const tab = (TABS.some(t => t.value === params.get('tab')) ? params.get('tab') : 'overview') as Tab
   const changeTab = (value: Tab) => setParams(value === 'overview' ? {} : { tab: value }, { replace: true, state: fromHereState })
   const loadEvolution = useCallback((range: EvolutionRange) => getStudentEvolution(id ?? '', range), [id])
+  const loadAnamnesis = useCallback(() => getStudentAnamnesis(id ?? ''), [id])
 
   useEffect(() => {
     if (!id) return
@@ -262,5 +267,6 @@ export default function StudentDetail() {
     </section>}
     {tab === 'ficha' && <section className="home-section"><FichaPanel linkId={String(student.id)} /></section>}
     {tab === 'evolution' && <section className="home-section"><EvolutionView load={loadEvolution} viewer="personal" /></section>}
+    {tab === 'anamnese' && <section className="home-section"><SectionHeader title="Anamnese" /><SharedAnamnesisPanel load={loadAnamnesis} /></section>}
   </section>
 }

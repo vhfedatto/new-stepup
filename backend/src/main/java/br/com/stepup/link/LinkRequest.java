@@ -17,6 +17,7 @@ public class LinkRequest {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Profissional que solicitou (personal ou, com kind = NUTRITION, nutricionista). Nome da coluna mantido (V9). */
     @Column(name = "personal_id", nullable = false, updatable = false)
     private Long personalId;
 
@@ -26,6 +27,10 @@ public class LinkRequest {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private LinkRequestStatus status = LinkRequestStatus.PENDING;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10, updatable = false)
+    private LinkKind kind = LinkKind.TRAINING;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -38,7 +43,12 @@ public class LinkRequest {
     }
 
     public LinkRequest(Long personalId, Long studentUserId) {
-        this.personalId = personalId;
+        this(LinkKind.TRAINING, personalId, studentUserId);
+    }
+
+    public LinkRequest(LinkKind kind, Long professionalId, Long studentUserId) {
+        this.kind = kind;
+        this.personalId = professionalId;
         this.studentUserId = studentUserId;
         this.createdAt = Instant.now();
     }
@@ -56,7 +66,9 @@ public class LinkRequest {
 
     public Long getId() { return id; }
     public Long getPersonalId() { return personalId; }
+    public Long getProfessionalId() { return personalId; }
     public Long getStudentUserId() { return studentUserId; }
+    public LinkKind getKind() { return kind; }
     public LinkRequestStatus getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getRespondedAt() { return respondedAt; }

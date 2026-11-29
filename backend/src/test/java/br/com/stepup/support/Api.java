@@ -40,6 +40,13 @@ public class Api {
         return login(email);
     }
 
+    /** v0.1.1 — nutricionista: como o personal, não tem cadastro pela API (criado direto no banco). Devolve o token. */
+    public String newNutritionist(String name) throws Exception {
+        String email = email("nutri");
+        users.save(new User(name, email, encoder.encode(PASSWORD), Role.NUTRITIONIST));
+        return login(email);
+    }
+
     public String login(String email) throws Exception {
         MvcResult result = mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content(json("{'email':'%s','password':'%s'}", email, PASSWORD)))

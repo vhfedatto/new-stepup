@@ -6,6 +6,9 @@ export type LinkRequestStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED
 
 export interface SentRequest { id: number; student: Party; status: LinkRequestStatus; createdAt: string; respondedAt: string | null }
 export interface ReceivedRequest { id: number; personal: Party; createdAt: string }
+/** v0.1.1 — escopos da anamnese que o aluno concede a um vínculo (todos começam false). */
+export type AnamnesisScopes = { activity: boolean; health: boolean; nutrition: boolean }
+
 export interface LinkView {
   id: number
   personal: Party
@@ -15,6 +18,7 @@ export interface LinkView {
   canEditMeasurements: boolean
   permissionsUpdatedAt: string | null
   permissionsUpdatedByName: string | null
+  anamnesis: AnamnesisScopes
 }
 
 /** Avisa a navegação (selo de pendências) que algo mudou. */
@@ -31,5 +35,6 @@ export const listReceivedRequests = () => apiRequest<ReceivedRequest[]>('/me/lin
 export const acceptLinkRequest = (id: number) => apiRequest<LinkView>(`/me/link-requests/${id}/accept`, { method: 'POST' })
 export const declineLinkRequest = (id: number) => apiRequest<void>(`/me/link-requests/${id}/decline`, { method: 'POST' })
 export const listMyLinks = () => apiRequest<LinkView[]>('/me/links')
-export const setLinkPermissions = (id: number, canViewMeasurements: boolean, canEditMeasurements: boolean) =>
-  apiRequest<LinkView>(`/me/links/${id}/permissions`, { method: 'PUT', body: { canViewMeasurements, canEditMeasurements } })
+/** anamnesis omitido = escopos da anamnese inalterados. */
+export const setLinkPermissions = (id: number, canViewMeasurements: boolean, canEditMeasurements: boolean, anamnesis?: AnamnesisScopes) =>
+  apiRequest<LinkView>(`/me/links/${id}/permissions`, { method: 'PUT', body: { canViewMeasurements, canEditMeasurements, anamnesis } })

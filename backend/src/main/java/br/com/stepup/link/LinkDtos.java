@@ -1,6 +1,8 @@
 package br.com.stepup.link;
 
+import br.com.stepup.anamnesis.AnamnesisScopes;
 import br.com.stepup.student.LinkOrigin;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -30,14 +32,31 @@ public final class LinkDtos {
     public record ReceivedRequest(Long id, Party personal, Instant createdAt) {
     }
 
-    /** Vínculo do aluno com um personal, com as permissões que ele concedeu. */
+    /**
+     * Vínculo do aluno com um personal, com as permissões que ele concedeu.
+     * v0.1.1: + anamnesis (escopos da anamnese; campo novo, compatível).
+     */
     public record LinkView(Long id, Party personal, LinkOrigin origin, Instant since,
                            boolean canViewMeasurements, boolean canEditMeasurements,
-                           Instant permissionsUpdatedAt, String permissionsUpdatedByName) {
+                           Instant permissionsUpdatedAt, String permissionsUpdatedByName,
+                           AnamnesisScopes anamnesis) {
     }
 
+    /** v0.1.1 — anamnesis é opcional: ausente = escopos da anamnese inalterados (clientes antigos continuam válidos). */
     public record PermissionsRequest(
             @NotNull(message = "Informe se o personal pode visualizar a ficha") Boolean canViewMeasurements,
-            @NotNull(message = "Informe se o personal pode editar a ficha") Boolean canEditMeasurements) {
+            @NotNull(message = "Informe se o personal pode editar a ficha") Boolean canEditMeasurements,
+            @Valid ScopesRequest anamnesis) {
+    }
+
+    /** Escopos da anamnese (todos obrigatórios quando o bloco é enviado: nada fica implícito). */
+    public record ScopesRequest(
+            @NotNull(message = "Informe o acesso à atividade física") Boolean activity,
+            @NotNull(message = "Informe o acesso à saúde e limitações") Boolean health,
+            @NotNull(message = "Informe o acesso aos hábitos alimentares") Boolean nutrition) {
+
+        public AnamnesisScopes toScopes() {
+            return new AnamnesisScopes(activity, health, nutrition);
+        }
     }
 }

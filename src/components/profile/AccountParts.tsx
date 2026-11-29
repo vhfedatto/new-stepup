@@ -19,7 +19,7 @@ export function AccountDetails({ account, profile }: { account: Account; profile
     <div><dt>E-mail</dt><dd>{account.email}<small>É o seu login; não é alterado por aqui.</small></dd></div>
     {profile && <div><dt>Data de nascimento</dt><dd>{profile.birthDate ? `${formatBirthDate(profile.birthDate)} · ${age(profile.birthDate)} anos` : 'Não informada'}</dd></div>}
     {profile && <div><dt>Objetivo</dt><dd>{goalLabel(profile.goal) ?? 'Não informado'}</dd></div>}
-    <div><dt>Conta</dt><dd>{account.role === 'STUDENT' ? 'Aluno' : 'Personal Trainer'}<small>desde {formatDate(account.createdAt)}</small></dd></div>
+    <div><dt>Conta</dt><dd>{account.role === 'STUDENT' ? 'Aluno' : account.role === 'NUTRITIONIST' ? 'Nutricionista' : 'Personal Trainer'}<small>desde {formatDate(account.createdAt)}</small></dd></div>
   </dl>
 }
 

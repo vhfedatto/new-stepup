@@ -1,4 +1,5 @@
-export type Role = 'PERSONAL' | 'STUDENT'
+/** v1.2.0 (v0.1.1): NUTRITIONIST usa o mesmo login/JWT. */
+export type Role = 'PERSONAL' | 'STUDENT' | 'NUTRITIONIST'
 export type SessionUser = { id: number; name: string; email: string; username?: string; role: Role }
 export type AuthSession = { token: string; expiresAt: string; user: SessionUser }
 
@@ -35,5 +36,14 @@ export function clearSession() {
 
 /** Página inicial de cada papel. */
 export function homePathFor(role: Role) {
-  return role === 'STUDENT' ? '/my-workouts' : '/dashboard'
+  if (role === 'STUDENT') return '/my-workouts'
+  if (role === 'NUTRITIONIST') return '/nutrition'
+  return '/dashboard'
+}
+
+/** Rótulo curto do papel (menus e perfis). */
+export function roleLabel(role: Role | undefined) {
+  if (role === 'STUDENT') return 'Aluno'
+  if (role === 'NUTRITIONIST') return 'Nutricionista'
+  return 'Personal'
 }

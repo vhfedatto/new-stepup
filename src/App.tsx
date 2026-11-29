@@ -18,6 +18,13 @@ import MyEvolution from './pages/MyEvolution'
 import MyProfile from './pages/MyProfile'
 import LinkStudent from './pages/LinkStudent'
 import PersonalProfile from './pages/PersonalProfile'
+import MyAnamnesis from './pages/MyAnamnesis'
+import AnamnesisWizard from './pages/AnamnesisWizard'
+import MyNutrition from './pages/MyNutrition'
+import NutritionHome from './pages/nutrition/NutritionHome'
+import NutritionClients from './pages/nutrition/NutritionClients'
+import NutritionClientDetail from './pages/nutrition/NutritionClientDetail'
+import NutritionistProfilePage from './pages/nutrition/NutritionistProfilePage'
 import { getSession, homePathFor } from './services/session'
 
 function HomeRedirect() {
@@ -54,6 +61,19 @@ export default function App() {
         <Route path="/my-workouts/:id" element={<MyWorkoutDetail />} />
         <Route path="/my-evolution" element={<MyEvolution />} />
         <Route path="/my-profile" element={<MyProfile />} />
+        {/* v1.2.0 / v0.1.1: anamnese e entrada da Nutrição do aluno. */}
+        <Route path="/my-anamnesis" element={<MyAnamnesis />} />
+        <Route path="/my-anamnesis/edit" element={<AnamnesisWizard />} />
+        <Route path="/my-nutrition" element={<MyNutrition />} />
+      </Route>
+      {/* v1.2.0 / v0.1.1: área do nutricionista (mesmo login; papel conferido também no backend). */}
+      <Route element={<ProtectedRoute role="NUTRITIONIST" />}>
+        <Route path="/nutrition" element={<NutritionHome />} />
+        <Route path="/nutrition/clients" element={<NutritionClients />} />
+        <Route path="/nutrition/clients/link" element={<LinkStudent variant="nutrition" />} />
+        <Route path="/nutrition/clients/:id" element={<NutritionClientDetail />} />
+        <Route path="/nutrition/anamneses" element={<NutritionClients onlyAnamnesis />} />
+        <Route path="/nutrition/profile" element={<NutritionistProfilePage />} />
       </Route>
       <Route path="*" element={<HomeRedirect />} />
     </Route>

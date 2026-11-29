@@ -10,26 +10,30 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Toda consulta é escopada pela FINALIDADE (kind): o fluxo de treino nunca enxerga nem responde uma
+ * solicitação de nutrição, e vice-versa (v0.1.1). "personalId" = profissional que solicitou.
+ */
 public interface LinkRequestRepository extends JpaRepository<LinkRequest, Long> {
 
-    boolean existsByPersonalIdAndStudentUserIdAndStatus(Long personalId, Long studentUserId, LinkRequestStatus status);
+    boolean existsByKindAndPersonalIdAndStudentUserIdAndStatus(LinkKind kind, Long professionalId, Long studentUserId, LinkRequestStatus status);
 
-    /** Enviadas pelo personal: pendentes + respondidas recentes (para ele ver o desfecho). */
+    /** Enviadas pelo profissional: pendentes + respondidas recentes (para ele ver o desfecho). */
     @Query("""
-            SELECT r FROM LinkRequest r WHERE r.personalId = :personalId
+            SELECT r FROM LinkRequest r WHERE r.kind = :kind AND r.personalId = :professionalId
             AND (r.status = br.com.stepup.link.LinkRequestStatus.PENDING OR r.respondedAt >= :since)
             ORDER BY r.createdAt DESC
             """)
-    List<LinkRequest> findRecentForPersonal(@Param("personalId") Long personalId, @Param("since") Instant since);
+    List<LinkRequest> findRecentSent(@Param("kind") LinkKind kind, @Param("professionalId") Long professionalId, @Param("since") Instant since);
 
-    List<LinkRequest> findAllByStudentUserIdAndStatusOrderByCreatedAtDesc(Long studentUserId, LinkRequestStatus status);
+    List<LinkRequest> findAllByKindAndStudentUserIdAndStatusOrderByCreatedAtDesc(LinkKind kind, Long studentUserId, LinkRequestStatus status);
 
     /** Resposta/cancelamento travam a solicitação: aceitar e cancelar ao mesmo tempo não produzem dois desfechos. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT r FROM LinkRequest r WHERE r.id = :id AND r.studentUserId = :studentUserId")
-    Optional<LinkRequest> lockForStudent(@Param("id") Long id, @Param("studentUserId") Long studentUserId);
+    @Query("SELECT r FROM LinkRequest r WHERE r.id = :id AND r.kind = :kind AND r.studentUserId = :studentUserId")
+    Optional<LinkRequest> lockForStudent(@Param("kind") LinkKind kind, @Param("id") Long id, @Param("studentUserId") Long studentUserId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT r FROM LinkRequest r WHERE r.id = :id AND r.personalId = :personalId")
-    Optional<LinkRequest> lockForPersonal(@Param("id") Long id, @Param("personalId") Long personalId);
+    @Query("SELECT r FROM LinkRequest r WHERE r.id = :id AND r.kind = :kind AND r.personalId = :professionalId")
+    Optional<LinkRequest> lockForProfessional(@Param("kind") LinkKind kind, @Param("id") Long id, @Param("professionalId") Long professionalId);
 }

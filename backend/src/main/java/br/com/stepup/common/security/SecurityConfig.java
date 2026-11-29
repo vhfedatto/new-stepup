@@ -71,6 +71,8 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/error").permitAll()
                         .requestMatchers("/students/**", "/exercises/**", "/workouts/**", "/link-requests/**").hasRole(Role.PERSONAL.name())
                         .requestMatchers("/me/**").hasRole(Role.STUDENT.name())
+                        // v0.1.1 — área do nutricionista. Ele NÃO acessa as rotas do personal (acima) nem as do aluno.
+                        .requestMatchers("/nutrition/**").hasRole(Role.NUTRITIONIST.name())
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter))

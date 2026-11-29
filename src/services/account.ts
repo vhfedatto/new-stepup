@@ -36,5 +36,7 @@ export async function updateAccount(data: AccountInput) {
 
 /** Rota de "Meu perfil" de cada papel. */
 export function profilePathFor(role: Role | undefined) {
-  return role === 'STUDENT' ? '/my-profile' : '/profile'
+  if (role === 'STUDENT') return '/my-profile'
+  if (role === 'NUTRITIONIST') return '/nutrition/profile'
+  return '/profile'
 }

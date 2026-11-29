@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { LINKS_CHANGED_EVENT, listReceivedRequests } from '../services/links'
+import { listNutritionInvites } from '../services/nutrition'
 import { getSession } from '../services/session'
 
 /**
@@ -12,8 +13,9 @@ let inFlight: Promise<void> | null = null
 
 function refresh() {
   if (getSession()?.user.role !== 'STUDENT') return
-  inFlight ??= listReceivedRequests()
-    .then(items => { pending = items.length; listeners.forEach(listener => listener()) })
+  // v0.1.1: convites de personais e de nutricionistas (mesma notificação dentro do app).
+  inFlight ??= Promise.all([listReceivedRequests(), listNutritionInvites()])
+    .then(([training, nutrition]) => { pending = training.length + nutrition.length; listeners.forEach(listener => listener()) })
     .catch(() => undefined)
     .finally(() => { inFlight = null })
 }

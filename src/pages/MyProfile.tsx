@@ -1,7 +1,10 @@
-import { Bell, ChartLineUp, Check, PencilSimple, Plus, UserPlus, UsersThree, X } from '@phosphor-icons/react'
+import { ArrowRight, Bell, BowlFood, ChartLineUp, PencilSimple, Plus, UserPlus, UsersThree } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import FeedbackBanner, { Feedback } from '../components/FeedbackBanner'
+import ScopeSwitches from '../components/anamnesis/ScopeSwitches'
+import { useConfirm } from '../components/ConfirmDialog'
+import InviteCard, { registrationText } from '../components/InviteCard'
 import { AccountDetails, AccountDialog } from '../components/profile/AccountParts'
 import { FichaSummary, MeasurementDialog, MeasurementHistory, WeightTrend } from '../components/profile/ProfileParts'
 import SectionHeader from '../components/SectionHeader'
@@ -10,7 +13,8 @@ import StateMessage from '../components/StateMessage'
 import StudentAvatar from '../components/StudentAvatar'
 import { Account, getAccount } from '../services/account'
 import { errorMessage } from '../services/api'
-import { acceptLinkRequest, declineLinkRequest, LinkView, listMyLinks, listReceivedRequests, notifyLinksChanged, ReceivedRequest, setLinkPermissions } from '../services/links'
+import { AnamnesisScopes, acceptLinkRequest, declineLinkRequest, LinkView, listMyLinks, listReceivedRequests, notifyLinksChanged, ReceivedRequest, setLinkPermissions } from '../services/links'
+import { acceptNutritionInvite, declineNutritionInvite, listMyNutritionLinks, listNutritionInvites, NutritionLink, NutritionPermissions, ReceivedNutritionRequest, revokeNutritionLink, setNutritionPermissions } from '../services/nutrition'
 import { getMyProfile, listMyMeasurements, Measurement, myMeasurementOps, Profile } from '../services/profile'
 import { formatDate, formatDateTime } from '../utils/format'
 
@@ -28,6 +32,10 @@ export default function MyProfile() {
   const [measurements, setMeasurements] = useState<Measurement[]>([])
   const [requests, setRequests] = useState<ReceivedRequest[]>([])
   const [links, setLinks] = useState<LinkView[]>([])
+  // v0.1.1: convites e vínculos de nutrição (mesma conta, finalidade própria).
+  const [nutritionInvites, setNutritionInvites] = useState<ReceivedNutritionRequest[]>([])
+  const [nutritionLinks, setNutritionLinks] = useState<NutritionLink[]>([])
+  const [confirm, confirmDialog] = useConfirm()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
@@ -42,8 +50,8 @@ export default function MyProfile() {
     let active = true
     setLoading(true)
     setError('')
-    Promise.all([getAccount(), getMyProfile(), listMyMeasurements(), listReceivedRequests(), listMyLinks()])
-      .then(([a, p, m, r, l]) => { if (!active) return; setAccount(a); setProfile(p); setMeasurements(m); setRequests(r); setLinks(l) })
+    Promise.all([getAccount(), getMyProfile(), listMyMeasurements(), listReceivedRequests(), listMyLinks(), listNutritionInvites(), listMyNutritionLinks()])
+      .then(([a, p, m, r, l, ni, nl]) => { if (!active) return; setAccount(a); setProfile(p); setMeasurements(m); setRequests(r); setLinks(l); setNutritionInvites(ni); setNutritionLinks(nl) })
       .catch(err => { if (active) setError(errorMessage(err, 'Não foi possível carregar seu perfil.')) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -83,15 +91,69 @@ export default function MyProfile() {
     }
   }
 
-  async function changePermission(link: LinkView, view: boolean, edit: boolean) {
+  async function changePermission(link: LinkView, view: boolean, edit: boolean, anamnesis?: AnamnesisScopes) {
     if (busy) return
     setBusy(`link-${link.id}`)
     setFeedback(null)
     try {
-      const updated = await setLinkPermissions(link.id, view, edit)
+      const updated = await setLinkPermissions(link.id, view, edit, anamnesis)
       setLinks(current => current.map(item => item.id === updated.id ? updated : item))
     } catch (err) {
       setFeedback({ text: errorMessage(err, 'Não foi possível alterar a permissão.'), tone: 'error' })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function respondNutrition(invite: ReceivedNutritionRequest, accept: boolean) {
+    if (busy) return
+    setBusy(`nrequest-${invite.id}`)
+    setFeedback(null)
+    try {
+      if (accept) {
+        const link = await acceptNutritionInvite(invite.id)
+        setNutritionLinks(current => [link, ...current.filter(item => item.id !== link.id)])
+        setFeedback({ text: `Pronto: ${invite.nutritionist.name ?? 'o nutricionista'} agora acompanha você. Nenhum dado seu é visível até você liberar abaixo.` })
+        changeTab('links')
+      } else {
+        await declineNutritionInvite(invite.id)
+        setFeedback({ text: 'Convite recusado.' })
+      }
+      setNutritionInvites(current => current.filter(item => item.id !== invite.id))
+      notifyLinksChanged()
+    } catch (err) {
+      setFeedback({ text: errorMessage(err, 'Não foi possível responder ao convite.'), tone: 'error' })
+      listNutritionInvites().then(setNutritionInvites).catch(() => undefined)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function changeNutrition(link: NutritionLink, permissions: NutritionPermissions) {
+    if (busy) return
+    setBusy(`nlink-${link.id}`)
+    setFeedback(null)
+    try {
+      const updated = await setNutritionPermissions(link.id, permissions)
+      setNutritionLinks(current => current.map(item => item.id === updated.id ? updated : item))
+    } catch (err) {
+      setFeedback({ text: errorMessage(err, 'Não foi possível alterar a permissão.'), tone: 'error' })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function endNutrition(link: NutritionLink) {
+    if (busy) return
+    const name = link.nutritionist.name ?? 'este nutricionista'
+    if (!await confirm({ title: `Encerrar vínculo com ${name}?`, message: 'O acesso dele aos seus dados termina na hora. Um novo vínculo só com novo convite, e sem permissões.', confirmLabel: 'Encerrar vínculo', tone: 'danger' })) return
+    setBusy(`nlink-${link.id}`)
+    try {
+      await revokeNutritionLink(link.id)
+      setNutritionLinks(current => current.filter(item => item.id !== link.id))
+      setFeedback({ text: 'Vínculo encerrado.' })
+    } catch (err) {
+      setFeedback({ text: errorMessage(err, 'Não foi possível encerrar o vínculo.'), tone: 'error' })
     } finally {
       setBusy(null)
     }
@@ -113,23 +175,16 @@ export default function MyProfile() {
     </header>
     <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
-    {requests.length > 0 && <section className="profile-section" aria-labelledby="requests-title">
-      <div className="section-header"><h2 id="requests-title"><Bell size={18} weight="duotone" aria-hidden="true" /> Convites de personais ({requests.length})</h2></div>
+    {(requests.length + nutritionInvites.length) > 0 && <section className="profile-section" aria-labelledby="requests-title">
+      <div className="section-header"><h2 id="requests-title"><Bell size={18} weight="duotone" aria-hidden="true" /> Convites ({requests.length + nutritionInvites.length})</h2></div>
       <ul className="request-list">
-        {requests.map(request => <li key={request.id} className="request-card">
-          <StudentAvatar name={request.personal.name ?? '?'} />
-          <div className="request-copy">
-            <strong>{request.personal.name}</strong>
-            <small>@{request.personal.username} · enviado em {formatDate(request.createdAt)}</small>
-            <p>Quer acompanhar seus treinos. Ao aceitar, ele vê seus treinos e conclusões; medidas só se você liberar.</p>
-          </div>
-          <div className="request-actions">
-            <button className="button secondary" type="button" onClick={() => respond(request, false)} disabled={busy !== null}><X size={17} weight="bold" />Recusar</button>
-            <button className="button" type="button" onClick={() => respond(request, true)} disabled={busy !== null} aria-busy={busy === `request-${request.id}`}>
-              {busy === `request-${request.id}` ? <span className="spinner" aria-hidden="true" /> : <Check size={17} weight="bold" />}Aceitar
-            </button>
-          </div>
-        </li>)}
+        {requests.map(request => <InviteCard key={`p-${request.id}`} name={request.personal.name} username={request.personal.username} role="Personal"
+          createdAt={request.createdAt} text="Quer acompanhar seus treinos. Ao aceitar, ele vê seus treinos e conclusões; medidas e anamnese só se você liberar."
+          busy={busy === `request-${request.id}`} disabled={busy !== null} onAccept={() => respond(request, true)} onDecline={() => respond(request, false)} />)}
+        {nutritionInvites.map(invite => <InviteCard key={`n-${invite.id}`} name={invite.nutritionist.name} username={invite.nutritionist.username} role="Nutricionista"
+          createdAt={invite.createdAt} extra={<small>{registrationText(invite.nutritionist.councilRegistration)}</small>}
+          text="Quer acompanhar sua alimentação. Ao aceitar, ele não vê nenhum dado seu até você liberar."
+          busy={busy === `nrequest-${invite.id}`} disabled={busy !== null} onAccept={() => respondNutrition(invite, true)} onDecline={() => respondNutrition(invite, false)} />)}
       </ul>
     </section>}
 
@@ -145,12 +200,18 @@ export default function MyProfile() {
           <button className="button" type="button" onClick={() => setDialog('register')}><Plus size={18} weight="bold" />Registrar medida</button>
           <button className="button secondary" type="button" onClick={() => setDialog('account')}><PencilSimple size={18} />Editar objetivo</button>
         </>} />
+      {/* v0.1.1: entrada discreta para a Nutrição (anamnese e nutricionistas). */}
+      <Link className="profile-shortcut" to="/my-nutrition">
+        <BowlFood size={18} weight="duotone" aria-hidden="true" />
+        <span>Nutrição e anamnese</span>
+        <ArrowRight size={16} weight="bold" aria-hidden="true" />
+      </Link>
     </section>
 
     <div className="detail-tabs"><Segmented label="Seções do perfil" value={tab} onChange={changeTab} options={[
       { value: 'measures', label: 'Medidas' },
       { value: 'personal', label: 'Dados pessoais' },
-      { value: 'links', label: 'Profissionais', count: links.length || undefined },
+      { value: 'links', label: 'Profissionais', count: (links.length + nutritionLinks.length) || undefined },
     ]} /></div>
 
     {/* C. Minhas medidas */}
@@ -170,8 +231,8 @@ export default function MyProfile() {
     {/* D. Profissionais e permissões */}
     {tab === 'links' && <section className="profile-section" aria-labelledby="links-title">
       <div className="section-header"><h2 id="links-title">Profissionais e permissões</h2></div>
-      {links.length === 0
-        ? <div className="side-empty"><UsersThree size={22} weight="duotone" aria-hidden="true" /><p>Nenhum personal vinculado. Quando um personal enviar um convite para @{account.username}, ele aparece no topo desta página.</p></div>
+      {links.length === 0 && nutritionLinks.length === 0
+        ? <div className="side-empty"><UsersThree size={22} weight="duotone" aria-hidden="true" /><p>Nenhum profissional vinculado. Quando um personal ou nutricionista enviar um convite para @{account.username}, ele aparece no topo desta página.</p></div>
         : <ul className="link-list">
             {links.map(link => {
               const name = link.personal.name ?? 'Personal'
@@ -196,15 +257,44 @@ export default function MyProfile() {
                     <span>Registrar e corrigir medidas<small>{link.canViewMeasurements ? 'Cada registro ou correção dele aparece no histórico com o nome dele.' : 'Libere a visualização primeiro.'}</small></span>
                   </label>
                 </div>
+                <ScopeSwitches value={link.anamnesis} disabled={busy !== null}
+                  onChange={next => changePermission(link, link.canViewMeasurements, link.canEditMeasurements, next)} />
                 {link.permissionsUpdatedAt && <small className="field-hint">Permissões alteradas em {formatDateTime(link.permissionsUpdatedAt)}{link.permissionsUpdatedByName ? ` por ${link.permissionsUpdatedByName}` : ''}.</small>}
               </li>
             })}
           </ul>}
-      <p className="field-hint link-hint"><UserPlus size={14} weight="bold" aria-hidden="true" /> Treinos e conclusões são sempre visíveis para os personais vinculados; as medidas, só com a sua permissão.</p>
+      {nutritionLinks.length > 0 && <ul className="link-list">
+        {nutritionLinks.map(link => {
+          const name = link.nutritionist.name ?? 'Nutricionista'
+          const saving = busy === `nlink-${link.id}`
+          const { permissions } = link
+          return <li key={`n-${link.id}`} className="link-card" aria-busy={saving}>
+            <div className="link-head">
+              <StudentAvatar name={name} />
+              <div><strong>{name}</strong><small>Nutricionista · @{link.nutritionist.username} · desde {formatDate(link.since)}</small></div>
+              {saving && <span className="spinner" aria-hidden="true" />}
+            </div>
+            <div className="permission-row">
+              <label className="switch">
+                <input type="checkbox" role="switch" checked={permissions.canViewMeasurements} disabled={busy !== null}
+                  onChange={event => changeNutrition(link, { ...permissions, canViewMeasurements: event.target.checked })} />
+                <span className="switch-track" aria-hidden="true" />
+                <span>Ver minhas medidas<small>Peso, altura, idade e objetivo da ficha. Só leitura.</small></span>
+              </label>
+            </div>
+            <ScopeSwitches value={permissions.anamnesis} disabled={busy !== null}
+              onChange={next => changeNutrition(link, { ...permissions, anamnesis: next })} />
+            {link.permissionsUpdatedAt && <small className="field-hint">Permissões alteradas em {formatDateTime(link.permissionsUpdatedAt)}{link.permissionsUpdatedByName ? ` por ${link.permissionsUpdatedByName}` : ''}.</small>}
+            <button className="button secondary danger-text link-end" type="button" onClick={() => endNutrition(link)} disabled={busy !== null}>Encerrar vínculo</button>
+          </li>
+        })}
+      </ul>}
+      <p className="field-hint link-hint"><UserPlus size={14} weight="bold" aria-hidden="true" /> Treinos e conclusões são sempre visíveis para os personais vinculados. Medidas e cada parte da anamnese, só com a sua permissão, profissional por profissional. Nutricionistas não veem seus treinos.</p>
     </section>}
 
     {dialog === 'register' && <MeasurementDialog initial={{ kind: 'register' }} ops={myMeasurementOps} onClose={() => setDialog(null)} onDone={message => refreshMeasures(message)} />}
     {dialog === 'account' && <AccountDialog account={account} profile={profile} onClose={() => setDialog(null)}
       onSaved={(nextAccount, nextProfile) => { setAccount(nextAccount); if (nextProfile) setProfile(nextProfile); setFeedback({ text: 'Dados atualizados.' }) }} />}
+    {confirmDialog}
   </section>
 }

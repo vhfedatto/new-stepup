@@ -2,7 +2,7 @@ import { Gear, SignOut, UserCircle } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { ACCOUNT_CHANGED_EVENT, profilePathFor } from '../services/account'
-import { getSession } from '../services/session'
+import { getSession, roleLabel as labelOf } from '../services/session'
 import StudentAvatar from './StudentAvatar'
 
 /** Nome exibido acompanha a edição em "Meu perfil" (evento disparado pelo service da conta). */
@@ -24,7 +24,7 @@ function useSessionUser() {
 export default function UserMenu({ onLogout, variant }: { onLogout: () => void; variant: 'sidebar' | 'header' }) {
   const user = useSessionUser()
   if (!user) return null
-  const roleLabel = user.role === 'STUDENT' ? 'Aluno' : 'Personal'
+  const roleLabel = labelOf(user.role)
   return <details className={`header-menu user-menu user-menu-${variant}`}>
     <summary aria-label={`Menu da conta de ${user.name}`}>
       <StudentAvatar name={user.name} />

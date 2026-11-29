@@ -12,7 +12,7 @@ export default function Sidebar({ onLogout }: { onLogout: () => void }) {
   return <aside className="app-sidebar">
     <AppLogo />
     <nav className="sidebar-nav" aria-label="Navegação principal">
-      {navItemsFor(role).map(item => <NavLink key={item.to} to={item.to}>{item.icon(20)}<span>{item.label}</span>{item.badge && pending > 0 && <span className="nav-badge" aria-label={`${pending} convite${pending > 1 ? 's' : ''} pendente${pending > 1 ? 's' : ''}`}>{pending}</span>}</NavLink>)}
+      {navItemsFor(role).map(item => <NavLink key={item.to} to={item.to} end={item.end}>{item.icon(20)}<span>{item.label}</span>{item.badge && pending > 0 && <span className="nav-badge" aria-label={`${pending} convite${pending > 1 ? 's' : ''} pendente${pending > 1 ? 's' : ''}`}>{pending}</span>}</NavLink>)}
     </nav>
     {role === 'PERSONAL' && <Link className="button sidebar-cta" to="/workouts/new"><Plus size={18} weight="bold" />Criar treino</Link>}
     {/* v1.1.1: o bloco do usuário vira o menu da conta (Meu perfil, Configurações, Sair). */}

@@ -37,7 +37,7 @@ class SchemaMigrationIntegrationTest {
         List<String> versions = jdbc.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank",
                 String.class);
-        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12");
 
         // Perfil test não carrega db/seed: nenhum usuário de demonstração.
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email LIKE '%@stepup.dev'", Long.class)).isZero();
@@ -54,14 +54,18 @@ class SchemaMigrationIntegrationTest {
         List<Map<String, Object>> cols = jdbc.queryForList("""
                 SELECT table_name, column_name, data_type FROM information_schema.columns
                 WHERE table_schema = 'public' AND column_name IN ('created_at', 'updated_at', 'completed_at',
-                    'started_at', 'responded_at', 'measured_at', 'permissions_updated_at', 'revised_at', 'discarded_at')
+                    'started_at', 'responded_at', 'measured_at', 'permissions_updated_at', 'revised_at', 'discarded_at',
+                    'linked_at', 'ended_at', 'draft_updated_at', 'first_completed_at', 'submitted_at', 'erased_at')
                 """);
         // V1–V7: users.created_at, students.created_at/updated_at, exercises, workouts, workout_sessions.completed_at
         // V9: students.permissions_updated_at, link_requests.created_at/responded_at, student_profiles.updated_at,
         //     body_measurements.measured_at/created_at
         // V10: workout_executions.started_at/completed_at, execution_exercises.completed_at
         // V11: body_measurements.revised_at/discarded_at, body_measurement_revisions.revised_at
-        assertThat(cols).hasSize(18);
+        // V12: nutritionist_profiles.updated_at; nutrition_links.permissions_updated_at/linked_at/created_at/updated_at/ended_at;
+        //      anamneses.draft_updated_at/first_completed_at/created_at/updated_at; anamnesis_revisions.submitted_at;
+        //      anamnesis_erasures.erased_at
+        assertThat(cols).hasSize(30);
         assertThat(cols).allSatisfy(c -> assertThat(c.get("data_type")).isEqualTo("timestamp with time zone"));
     }
 

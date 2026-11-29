@@ -87,10 +87,37 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
     }
 
-    /** Rede de segurança: duas requisições simultâneas com o mesmo email batem na UNIQUE do banco. */
+    /** v0.1.1 — 409 com código (ex.: ANAMNESIS_VERSION_CONFLICT): mesmo formato do ApiError + {@code code}. */
+    @ExceptionHandler(CodedConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleCodedConflict(CodedConflictException ex, HttpServletRequest req) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("timestamp", Instant.now());
+        body.put("status", 409);
+        body.put("error", "Conflict");
+        body.put("message", ex.getMessage());
+        body.put("path", req.getRequestURI());
+        body.put("fieldErrors", Map.of());
+        body.put("code", ex.getCode());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
+
+    /** v0.1.1 — regra que depende do conjunto (ex.: mínimo para concluir a anamnese): 400 com fieldErrors. */
+    @ExceptionHandler(FieldValidationException.class)
+    public ResponseEntity<ApiError> handleFieldValidation(FieldValidationException ex, HttpServletRequest req) {
+        return ResponseEntity.badRequest().body(new ApiError(Instant.now(), 400, "Bad Request",
+                "Dados inválidos", req.getRequestURI(), ex.getFieldErrors()));
+    }
+
+    /**
+     * Rede de segurança: duas requisições simultâneas com o mesmo email batem na UNIQUE do banco.
+     * v0.1.1: registra só a PRIMEIRA linha da mensagem do banco (qual regra falhou). O "Detail: Failing row
+     * contains (...)" do PostgreSQL traria valores da linha — que podem ser respostas sensíveis da anamnese.
+     */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiError> handleIntegrity(DataIntegrityViolationException ex, HttpServletRequest req) {
-        log.warn("Violação de integridade em {}: {}", req.getRequestURI(), ex.getMostSpecificCause().getMessage());
+        String cause = String.valueOf(ex.getMostSpecificCause().getMessage());
+        int lineBreak = cause.indexOf('\n');
+        log.warn("Violação de integridade em {}: {}", req.getRequestURI(), lineBreak >= 0 ? cause.substring(0, lineBreak) : cause);
         return build(HttpStatus.CONFLICT, "Operação viola uma regra de integridade dos dados", req);
     }
 

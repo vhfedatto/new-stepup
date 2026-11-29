@@ -29,6 +29,8 @@ import java.util.stream.Collectors;
  *  - Uma solicitação pendente por par (índice parcial no banco); já vinculado → 409.
  *  - Aceitar cria (ou reativa) o vínculo com origin = LINKED e SEM permissão sobre a ficha física.
  *  - Permissões são do aluno: só ele concede/revoga, por vínculo.
+ *  - v0.1.1: só solicitações de TREINO (kind = TRAINING). As de nutrição seguem o mesmo ciclo em
+ *    {@link br.com.stepup.nutrition.NutritionLinkService}, que reutiliza a mesma tabela e as mesmas regras.
  */
 @Service
 @Transactional
@@ -55,7 +57,7 @@ public class LinkService {
         if (links.existsByUserIdAndPersonalIdAndActiveTrue(student.getId(), personalId)) {
             throw new ConflictException("Este aluno já está vinculado a você.");
         }
-        if (requests.existsByPersonalIdAndStudentUserIdAndStatus(personalId, student.getId(), LinkRequestStatus.PENDING)) {
+        if (requests.existsByKindAndPersonalIdAndStudentUserIdAndStatus(LinkKind.TRAINING, personalId, student.getId(), LinkRequestStatus.PENDING)) {
             throw new ConflictException("Já existe uma solicitação pendente para este aluno.");
         }
         LinkRequest saved = requests.saveAndFlush(new LinkRequest(personalId, student.getId()));
@@ -64,13 +66,13 @@ public class LinkService {
 
     @Transactional(readOnly = true)
     public List<SentRequest> sent(Long personalId) {
-        List<LinkRequest> list = requests.findRecentForPersonal(personalId, Instant.now().minus(RECENT));
+        List<LinkRequest> list = requests.findRecentSent(LinkKind.TRAINING, personalId, Instant.now().minus(RECENT));
         Map<Long, User> byId = usersById(list.stream().map(LinkRequest::getStudentUserId).collect(Collectors.toSet()));
         return list.stream().map(r -> sent(r, byId.get(r.getStudentUserId()))).toList();
     }
 
     public SentRequest cancel(Long personalId, Long requestId) {
-        LinkRequest request = requests.lockForPersonal(requestId, personalId)
+        LinkRequest request = requests.lockForProfessional(LinkKind.TRAINING, requestId, personalId)
                 .orElseThrow(() -> new NotFoundException("Solicitação", requestId));
         if (!request.isPending()) throw new ConflictException("Esta solicitação já foi respondida.");
         request.resolve(LinkRequestStatus.CANCELLED);
@@ -81,7 +83,7 @@ public class LinkService {
 
     @Transactional(readOnly = true)
     public List<ReceivedRequest> received(Long userId) {
-        List<LinkRequest> list = requests.findAllByStudentUserIdAndStatusOrderByCreatedAtDesc(userId, LinkRequestStatus.PENDING);
+        List<LinkRequest> list = requests.findAllByKindAndStudentUserIdAndStatusOrderByCreatedAtDesc(LinkKind.TRAINING, userId, LinkRequestStatus.PENDING);
         Map<Long, User> byId = usersById(list.stream().map(LinkRequest::getPersonalId).collect(Collectors.toSet()));
         return list.stream()
                 .filter(r -> byId.containsKey(r.getPersonalId()) && byId.get(r.getPersonalId()).isActive())
@@ -91,7 +93,7 @@ public class LinkService {
 
     public LinkView accept(Long userId, Long requestId) {
         LinkRequest request = pendingForStudent(userId, requestId);
-        User personal = users.findById(request.getPersonalId()).filter(User::isActive)
+        User personal = users.findById(request.getPersonalId()).filter(User::isActive).filter(u -> u.getRole() == Role.PERSONAL)
                 .orElseThrow(() -> new ConflictException("Este personal não está mais disponível."));
         User student = users.findById(userId).orElseThrow(() -> new NotFoundException("Aluno", userId));
         request.resolve(LinkRequestStatus.ACCEPTED);
@@ -120,6 +122,7 @@ public class LinkService {
     public LinkView setPermissions(Long userId, Long linkId, PermissionsRequest req) {
         Student link = links.lockOfUser(linkId, userId).orElseThrow(() -> new NotFoundException("Vínculo", linkId));
         link.setPermissions(req.canViewMeasurements(), req.canEditMeasurements(), userId);
+        if (req.anamnesis() != null) link.setAnamnesisScopes(req.anamnesis().toScopes(), userId);
         links.flush();
         return view(link, users.findById(link.getPersonalId()).orElse(null));
     }
@@ -127,7 +130,7 @@ public class LinkService {
     // ---------------------------------------------------------------- helpers
 
     private LinkRequest pendingForStudent(Long userId, Long requestId) {
-        LinkRequest request = requests.lockForStudent(requestId, userId)
+        LinkRequest request = requests.lockForStudent(LinkKind.TRAINING, requestId, userId)
                 .orElseThrow(() -> new NotFoundException("Solicitação", requestId));
         if (!request.isPending()) throw new ConflictException("Esta solicitação já foi respondida ou cancelada.");
         return request;
@@ -137,7 +140,8 @@ public class LinkService {
         String updatedBy = link.getPermissionsUpdatedBy() == null ? null
                 : users.findById(link.getPermissionsUpdatedBy()).map(User::getName).orElse(null);
         return new LinkView(link.getId(), party(personal), link.getOrigin(), link.getCreatedAt(),
-                link.canViewMeasurements(), link.canEditMeasurements(), link.getPermissionsUpdatedAt(), updatedBy);
+                link.canViewMeasurements(), link.canEditMeasurements(), link.getPermissionsUpdatedAt(), updatedBy,
+                link.anamnesisScopes());
     }
 
     private static SentRequest sent(LinkRequest r, User student) {

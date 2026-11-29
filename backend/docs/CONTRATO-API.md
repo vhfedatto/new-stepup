@@ -258,3 +258,44 @@ Regras para o front:
 | `POST /workouts/{id}/complete` | `POST /me/workouts/{id}/sessions` + `Idempotency-Key` | rota do aluno (identidade vem do token) e proteção contra duplicação (V7). Contrato mantido |
 | `GET /students/{id}/workouts` | implementado como no plano | — |
 | Acompanhamento do personal (S3-F02: "último treino concluído ou histórico mínimo") | `completionCount`/`lastCompletedAt` nos resumos (`GET /students/{id}/workouts`, `GET /workouts`) + histórico em `GET /workouts/{id}/sessions` | parte de API do STEP-21 pronta; a tela é do front |
+
+## v1.2.0 / v0.1.1 — Anamnese e Nutrição
+
+Novo papel `NUTRITIONIST` (mesmo `POST /auth/login`; `user.role` passa a ter três valores). Conta demo
+(profile `dev`): `nutri@stepup.dev` / `stepup123`. Detalhes e regras em
+`documentacao-steps/v1.2.0/v0.1.1_anamnesis_nutrition_foundation.md`.
+
+### Aluno (`/me/**`, STUDENT)
+
+| Método e rota | Uso |
+|---|---|
+| `GET /me/anamnesis` | Estado: `status` (`NOT_STARTED`·`IN_PROGRESS`·`COMPLETED`·`UPDATED`), `version` (null se não iniciada), `draft`, `current`, `revisionCount` |
+| `POST /me/anamnesis` | Inicia (201) ou devolve a existente (200) |
+| `PUT /me/anamnesis/draft` | `{ expectedVersion, step, answers }` substitui o rascunho |
+| `DELETE /me/anamnesis/draft?expectedVersion=` | Descarta edições não concluídas |
+| `POST /me/anamnesis/submit` | `{ expectedVersion, answers, acknowledged: true }` grava uma nova revisão |
+| `GET /me/anamnesis/revisions` · `GET /me/anamnesis/revisions/{n}` | Histórico (mais recente primeiro) e uma revisão |
+| `DELETE /me/anamnesis` | Exclusão a pedido do titular (204, idempotente) |
+| `GET /me/nutrition/link-requests` · `POST …/{id}/accept` · `POST …/{id}/decline` | Convites de nutricionistas |
+| `GET /me/nutrition/links` · `PUT /me/nutrition/links/{id}/permissions` · `POST /me/nutrition/links/{id}/revoke` | Vínculos, permissões e encerramento |
+
+- `expectedVersion` diferente da versão atual → **409** com `code: "ANAMNESIS_VERSION_CONFLICT"`. O cliente recarrega e não sobrescreve.
+- Para concluir, falta de `activity.level` ou `nutrition.mealsPerDay` → **400** com `fieldErrors` nessas chaves.
+- `PUT /me/links/{id}/permissions` (vínculo de treino) aceita o bloco opcional `anamnesis: { activity, health, nutrition }`. Sem ele, os escopos da anamnese não mudam. `LinkView` ganha `anamnesis`.
+- `GET /me/link-requests` continua só com convites de **treino**.
+
+### Personal
+
+- `GET /students/{id}/anamnesis` → `SharedAnamnesis`: revisão vigente filtrada pelos escopos do vínculo.
+
+### Nutricionista (`/nutrition/**`, NUTRITIONIST)
+
+| Método e rota | Uso |
+|---|---|
+| `GET/PUT /nutrition/profile` | `{ councilRegistration, about }`. `registrationVerified` é sempre `false` |
+| `POST/GET /nutrition/link-requests` · `POST /nutrition/link-requests/{id}/cancel` | Mesmo contrato de `/link-requests` |
+| `GET /nutrition/clients` · `GET /nutrition/clients/{id}` | Alunos vinculados. `profile` vem só com a permissão de medidas |
+| `GET /nutrition/clients/{id}/anamnesis` | `SharedAnamnesis` |
+| `POST /nutrition/clients/{id}/end` | Encerra o acompanhamento (204) |
+
+O nutricionista recebe **403** em `/students/**`, `/workouts/**`, `/exercises/**`, `/link-requests/**` e `/me/**`. Um id de vínculo de outra pessoa → **404**.

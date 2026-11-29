@@ -184,6 +184,14 @@ DO $cleanup$
 DECLARE n bigint;
 BEGIN
   IF current_database() <> ${literal(database)} THEN RAISE EXCEPTION 'banco inesperado: %', current_database(); END IF;
+  -- v1.2.0 / v0.1.1: anamnese e Nutrição não fazem parte deste plano. Se algum aluno do plano tiver dados
+  -- nessas tabelas, aborta antes de qualquer DELETE (dado sensível nunca é apagado sem um plano que o liste).
+  IF to_regclass('public.anamneses') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM anamneses WHERE user_id = ANY(${U})) OR EXISTS (SELECT 1 FROM anamnesis_erasures WHERE user_id = ANY(${U}))
+       OR EXISTS (SELECT 1 FROM nutrition_links WHERE student_user_id = ANY(${U})) THEN
+      RAISE EXCEPTION 'alunos do plano têm anamnese ou vínculo de nutrição (v1.2.0): gere um novo plano — nada foi removido';
+    END IF;
+  END IF;
   ${step('execution_exercises', `DELETE FROM execution_exercises WHERE execution_id IN (SELECT id FROM workout_executions WHERE workout_id = ANY(${W}))`, c.execution_exercises)}
   ${step('workout_executions', `DELETE FROM workout_executions WHERE workout_id = ANY(${W})`, c.workout_executions)}
   ${step('workout_sessions', `DELETE FROM workout_sessions WHERE workout_id = ANY(${W})`, c.workout_sessions)}

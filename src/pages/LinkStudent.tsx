@@ -8,6 +8,7 @@ import StudentAvatar from '../components/StudentAvatar'
 import SubmitButton from '../components/SubmitButton'
 import { errorMessage } from '../services/api'
 import { cancelLinkRequest, LinkRequestStatus, listSentRequests, requestLink, SentRequest } from '../services/links'
+import { cancelNutritionRequest, listNutritionSentRequests, requestNutritionLink } from '../services/nutrition'
 import { formatDate } from '../utils/format'
 
 const USERNAME = /^@?[a-zA-Z0-9][a-zA-Z0-9._]{1,28}[a-zA-Z0-9]$/
@@ -19,11 +20,29 @@ const STATUS: Record<LinkRequestStatus, { label: string; tone: string }> = {
   CANCELLED: { label: 'Cancelado', tone: '' },
 }
 
+/** Mesmo fluxo para as duas finalidades (v0.1.1); muda só a API e os textos. */
+const VARIANTS = {
+  training: {
+    back: { to: '/students', label: 'Alunos' },
+    subtitle: 'Para quem já tem conta no StepUp. Ele precisa aceitar o convite.',
+    sentText: 'O aluno aceita pelo app, em Perfil.',
+    request: requestLink, list: listSentRequests, cancel: cancelLinkRequest,
+  },
+  nutrition: {
+    back: { to: '/nutrition/clients', label: 'Alunos' },
+    subtitle: 'O aluno aceita pelo app e decide, parte por parte, o que você poderá ver.',
+    sentText: 'O aluno aceita pelo app, em Perfil ou Nutrição.',
+    request: requestNutritionLink, list: listNutritionSentRequests, cancel: cancelNutritionRequest,
+  },
+}
+
 /**
- * Vincular aluno que já tem conta (v0.1.8): o personal envia um convite para o @username e o aluno
+ * Vincular aluno que já tem conta (v0.1.8): o profissional envia um convite para o @username e o aluno
  * aceita no app. Nenhum dado do aluno é exposto antes do aceite (nem e-mail, nem se a conta existe).
+ * v0.1.1: também usado pelo nutricionista (variant="nutrition").
  */
-export default function LinkStudent() {
+export default function LinkStudent({ variant = 'training' }: { variant?: keyof typeof VARIANTS }) {
+  const config = VARIANTS[variant]
   const [username, setUsername] = useState('')
   const [fieldError, setFieldError] = useState('')
   const [sending, setSending] = useState(false)
@@ -39,12 +58,12 @@ export default function LinkStudent() {
     let active = true
     setLoading(true)
     setError('')
-    listSentRequests()
+    config.list()
       .then(items => { if (active) setRequests(items) })
       .catch(err => { if (active) setError(errorMessage(err, 'Não foi possível carregar os convites.')) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [reloadKey])
+  }, [reloadKey, config])
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -59,10 +78,10 @@ export default function LinkStudent() {
     setFieldError('')
     setFeedback(null)
     try {
-      const created = await requestLink(value.replace(/^@/, ''))
+      const created = await config.request(value.replace(/^@/, ''))
       setRequests(current => [created, ...current])
       setUsername('')
-      setFeedback({ text: `Convite enviado para @${created.student.username}. O aluno aceita pelo app, em Perfil.` })
+      setFeedback({ text: `Convite enviado para @${created.student.username}. ${config.sentText}` })
     } catch (err) {
       setFieldError(errorMessage(err, 'Não foi possível enviar o convite.'))
       input.current?.focus()
@@ -76,7 +95,7 @@ export default function LinkStudent() {
     setCancelling(request.id)
     setFeedback(null)
     try {
-      const updated = await cancelLinkRequest(request.id)
+      const updated = await config.cancel(request.id)
       setRequests(current => current.map(item => item.id === updated.id ? updated : item))
       setFeedback({ text: 'Convite cancelado.' })
     } catch (err) {
@@ -89,11 +108,11 @@ export default function LinkStudent() {
   }
 
   return <section className="page-section form-page">
-    <BackLink to="/students" label="Alunos" />
+    <BackLink {...config.back} />
     <form className="form-card" onSubmit={submit} noValidate>
       <div className="form-heading">
         <h1>Vincular aluno existente</h1>
-        <p className="form-subtitle">Para quem já tem conta no StepUp. Ele precisa aceitar o convite.</p>
+        <p className="form-subtitle">{config.subtitle}</p>
       </div>
       <label htmlFor="link-username">@username do aluno</label>
       <div className="input-with-icon">
