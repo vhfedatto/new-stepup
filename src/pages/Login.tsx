@@ -1,6 +1,6 @@
 import { Eye, EyeSlash, Heartbeat } from '@phosphor-icons/react'
 import { FormEvent, useEffect, useState } from 'react'
-import { Location, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Location, useLocation, useNavigate } from 'react-router-dom'
 import AppLogo from '../components/AppLogo'
 import SubmitButton from '../components/SubmitButton'
 import { developmentAccounts, getSession, login } from '../services/auth'
@@ -74,6 +74,7 @@ export default function Login() {
           {error && <div className="form-error" role="alert">{error}</div>}
           <SubmitButton busy={loading} label="Entrar" busyLabel="Entrando..." />
         </form>
+        <p className="auth-switch">Ainda não tem conta? <Link to="/signup">Criar conta</Link></p>
         {developmentAccounts.length > 0 && <aside className="development-hint">
           <strong>Acesso de desenvolvimento (seed do backend)</strong>
           {developmentAccounts.map(account => <button key={account.email} type="button" className="development-account" onClick={() => { setEmail(account.email); setPassword(account.password); setError('') }} disabled={loading}>

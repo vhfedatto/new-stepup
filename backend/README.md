@@ -7,10 +7,15 @@ API do StepUp (Spring Boot 3.5 / Java 21 / PostgreSQL 17 / Flyway).
 Pré-requisitos: JDK 21+ e Docker. Maven não precisa estar instalado: use o wrapper
 (`./mvnw` no Linux/macOS/Git Bash, `mvnw.cmd` no Windows), que baixa o Maven 3.9.15 na primeira execução.
 
+> **v1.1.2:** o jeito principal de rodar é o StepUp inteiro no Docker (banco + API + front), a partir da
+> raiz do projeto: `docker compose up -d --build`. Ver o [README da raiz](../README.md).
+> Abaixo, a API fora do Docker (desenvolvimento do backend).
+
 ```bash
 cd backend
 cp .env.example .env            # ajuste POSTGRES_PASSWORD/DB_PASSWORD e JWT_SECRET
-docker compose up -d            # sobe o PostgreSQL (volume persistente stepup-pgdata)
+docker compose up -d db         # NA RAIZ do projeto: só o PostgreSQL (volume persistente backend_stepup-pgdata)
+docker compose stop backend     # NA RAIZ, se o backend do Docker estiver rodando (ele ocupa a porta 8080)
 ./mvnw spring-boot:run          # lê o .env (inclusive SPRING_PROFILES_ACTIVE=dev → seed)
 ```
 
@@ -22,7 +27,8 @@ pasta `backend` (é de lá que o `.env` é lido).
   (STUDENT, aluno do primeiro), todos com senha `stepup123`. O seed identifica as contas por e-mail;
   os **ids variam** por banco (consulte `GET /students`). Ao iniciar, o log deve mostrar
   `The following 1 profile is active: "dev"`.
-- Zerar o banco: `docker compose down -v`.
+- **Não** use `docker compose down -v` como rotina: apaga o volume do banco. Para limpar a demonstração há
+  `node scripts/demo-data.mjs` (backup verificado antes; ver `documentacao-steps/v1.1.2_database_auth_docker.md`).
 - Requisições prontas: `docs/students.http` e `docs/mvp-flow.http`.
 - **Contrato da API para o frontend:** [docs/CONTRATO-API.md](docs/CONTRATO-API.md).
 - Verificação manual do fluxo principal (status e respostas):
@@ -43,6 +49,8 @@ pasta `backend` (é de lá que o `.env` é lido).
 ## Autenticação
 
 `POST /auth/login` `{ "email", "password" }` → `{ token, tokenType: "Bearer", expiresAt, user }`.
+`POST /auth/register` (v1.1.2, público) `{ name, email, username, password, passwordConfirmation, accountType: STUDENT|PERSONAL }`
+→ **201** com o mesmo corpo do login. E-mail/username em uso → **409** com `fieldErrors`; validação → **400**.
 Demais rotas: header `Authorization: Bearer <token>`. `GET /auth/me` devolve o usuário logado.
 
 ## Endpoints do MVP

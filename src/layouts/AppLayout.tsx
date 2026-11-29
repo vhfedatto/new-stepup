@@ -18,7 +18,8 @@ function closeMenus(except?: Node | null) {
 export default function AppLayout() {
   const location = useLocation()
   const navigate = useNavigate()
-  useNavBadgeSync(location.pathname === '/login' ? undefined : getSession()?.user.role)
+  const publicPage = location.pathname === '/login' || location.pathname === '/signup'
+  useNavBadgeSync(publicPage ? undefined : getSession()?.user.role)
 
   // Token expirado/recusado pela API em qualquer tela: volta para o login.
   useEffect(() => {
@@ -47,7 +48,7 @@ export default function AppLayout() {
     }
   }, [])
 
-  if (location.pathname === '/login') return <Outlet />
+  if (publicPage) return <Outlet />
 
   function handleLogout() {
     logout()

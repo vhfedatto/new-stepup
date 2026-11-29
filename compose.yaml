@@ -1,0 +1,95 @@
+# StepUp completo no Docker (v1.1.2): PostgreSQL + backend Spring Boot + frontend (build do Vite servido pelo Nginx).
+#
+#   docker compose up -d --build     inicia/atualiza (recompila o que mudou, preserva o banco)
+#   docker compose logs -f           acompanha os logs
+#   docker compose down              para (o volume do banco FICA; não use "down -v" como rotina)
+#
+# Segredos: lidos de backend/.env (copie de backend/.env.example). Nada de senha neste arquivo.
+# Portas (opcional, em um .env na raiz ou no shell): STEPUP_WEB_PORT (3000), STEPUP_API_PORT (8080),
+# STEPUP_DB_PORT (5432), STEPUP_BIND (127.0.0.1 = só esta máquina; 0.0.0.0 = acessível na rede local).
+name: stepup
+
+services:
+  db:
+    image: postgres:17-alpine
+    # Mesmo nome de antes: scripts de demo e E2E (docker exec stepup-postgres) continuam funcionando.
+    container_name: stepup-postgres
+    env_file:
+      - path: backend/.env
+        required: true
+    ports:
+      # Só para ferramentas da máquina (backend rodando fora do Docker, E2E, psql). A aplicação usa a rede interna.
+      - "127.0.0.1:${STEPUP_DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    image: stepup-backend
+    env_file:
+      - path: backend/.env
+        required: true
+    environment:
+      # Dentro do Compose o banco é "db" (nunca localhost). $${...} chega literal ao container e o Spring
+      # resolve com as variáveis do backend/.env: não há segundo lugar com nome de banco/usuário.
+      DB_URL: jdbc:postgresql://db:5432/$${POSTGRES_DB}
+      DB_USERNAME: $${POSTGRES_USER}
+      SERVER_PORT: "8080"
+      SPRING_PROFILES_ACTIVE: ${STEPUP_PROFILE:-dev}
+      SPRING_JPA_SHOW_SQL: "false"
+      CORS_ALLOWED_ORIGINS: http://localhost:${STEPUP_WEB_PORT:-3000},http://127.0.0.1:${STEPUP_WEB_PORT:-3000},http://localhost:5173
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${STEPUP_API_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 12
+    restart: unless-stopped
+    develop:
+      watch:
+        - path: ./backend/src
+          action: rebuild
+        - path: ./backend/pom.xml
+          action: rebuild
+
+  frontend:
+    build:
+      context: .
+      args:
+        VITE_API_URL: /api
+    image: stepup-frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${STEPUP_BIND:-127.0.0.1}:${STEPUP_WEB_PORT:-3000}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    restart: unless-stopped
+    develop:
+      watch:
+        - path: ./src
+          action: rebuild
+        - path: ./index.html
+          action: rebuild
+        - path: ./package.json
+          action: rebuild
+
+volumes:
+  pgdata:
+    # Volume já existente da instalação anterior (backend/docker-compose.yml): os dados continuam os mesmos.
+    name: backend_stepup-pgdata

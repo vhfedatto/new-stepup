@@ -17,8 +17,9 @@ const executablePath = process.env.PLAYWRIGHT_EXECUTABLE_PATH ?? (existsSync(ins
  */
 const target = process.env.E2E_TARGET ?? (process.env.npm_lifecycle_event === 'test:e2e:dev' ? 'dev' : 'preview')
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? (target === 'dev' ? 'http://127.0.0.1:5174' : 'http://127.0.0.1:4173')
-if (new URL(baseURL).port === '5173') {
-  throw new Error('E2E recusado: 5173 é o Vite de desenvolvimento, ligado à API da demonstração. Use os alvos preview (4173) ou dev (5174).')
+// v1.1.2: 3000 = frontend do Docker (proxy para a API e o banco da demonstração). Também recusado.
+if (['5173', '3000'].includes(new URL(baseURL).port)) {
+  throw new Error('E2E recusado: 5173 (Vite de desenvolvimento) e 3000 (Docker) usam o banco da demonstração. Use os alvos preview (4173) ou dev (5174).')
 }
 const apiUrl = e2eApiUrl()
 

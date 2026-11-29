@@ -14,7 +14,15 @@
     "seed:exercises": "node scripts/seed-exercises.mjs",
     "demo:students": "node scripts/prepare-demo-students.mjs",
     "test:scripts": "node --test \"scripts/test/*.test.mjs\"",
-    "cleanup:test-data": "node scripts/cleanup-test-data.mjs"
+    "cleanup:test-data": "node scripts/cleanup-test-data.mjs",
+    "docker:up": "node scripts/docker.mjs up",
+    "docker:status": "node scripts/docker.mjs status",
+    "docker:down": "node scripts/docker.mjs down",
+    "docker:logs": "docker compose logs -f",
+    "demo:status": "node scripts/demo-data.mjs status",
+    "demo:backup": "node scripts/demo-data.mjs backup",
+    "demo:seed": "node scripts/demo-data.mjs seed",
+    "demo:verify": "node scripts/demo-data.mjs verify"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

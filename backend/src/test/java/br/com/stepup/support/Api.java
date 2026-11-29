@@ -48,8 +48,12 @@ public class Api {
     }
 
     public String login(String email) throws Exception {
+        return login(email, PASSWORD);
+    }
+
+    public String login(String email, String password) throws Exception {
         MvcResult result = mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content(json("{'email':'%s','password':'%s'}", email, PASSWORD)))
+                        .content(json("{'email':'%s','password':'%s'}", email, password)))
                 .andExpect(status().isOk()).andReturn();
         return JsonPath.read(result.getResponse().getContentAsString(), "$.token");
     }

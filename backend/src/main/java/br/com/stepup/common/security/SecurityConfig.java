@@ -68,6 +68,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         // Qualquer método: um GET errado recebe 405 do MVC, não um 401 enganoso.
                         .requestMatchers("/auth/login").permitAll()
+                        // v1.1.2 — cadastro público (só STUDENT/PERSONAL; ver RegisterRequest.AccountType).
+                        .requestMatchers(HttpMethod.POST, "/auth/register").permitAll()
                         .requestMatchers("/actuator/health", "/error").permitAll()
                         .requestMatchers("/students/**", "/exercises/**", "/workouts/**", "/link-requests/**").hasRole(Role.PERSONAL.name())
                         .requestMatchers("/me/**").hasRole(Role.STUDENT.name())

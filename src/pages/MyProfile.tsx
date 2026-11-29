@@ -1,7 +1,7 @@
 import { ArrowRight, Bell, BowlFood, ChartLineUp, PencilSimple, Plus, UserPlus, UsersThree } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import FeedbackBanner, { Feedback } from '../components/FeedbackBanner'
+import FeedbackBanner, { useRouteFeedback } from '../components/FeedbackBanner'
 import ScopeSwitches from '../components/anamnesis/ScopeSwitches'
 import { useConfirm } from '../components/ConfirmDialog'
 import InviteCard, { registrationText } from '../components/InviteCard'
@@ -39,7 +39,8 @@ export default function MyProfile() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
-  const [feedback, setFeedback] = useState<Feedback | null>(null)
+  // v1.1.2: recebe a mensagem de boas-vindas do cadastro (state da navegação).
+  const [feedback, setFeedback] = useRouteFeedback()
   const [busy, setBusy] = useState<string | null>(null)
   const [dialog, setDialog] = useState<'register' | 'account' | null>(null)
   const [params, setParams] = useSearchParams()

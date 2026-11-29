@@ -22,6 +22,17 @@ export async function login(email: string, password: string): Promise<AuthSessio
   return session
 }
 
+/** v1.1.2 — cadastro público. Só estes tipos podem se autocadastrar (o backend recusa qualquer outro). */
+export type AccountType = 'STUDENT' | 'PERSONAL'
+export type RegisterInput = { name: string; email: string; username: string; password: string; passwordConfirmation: string; accountType: AccountType }
+
+/** Cria a conta no backend e já entra (mesma sessão do login). Nada é guardado além da sessão. */
+export async function register(input: RegisterInput): Promise<AuthSession> {
+  const session = await apiRequest<AuthSession>('/auth/register', { method: 'POST', body: input, auth: false })
+  saveSession(session)
+  return session
+}
+
 export function logout() {
   clearSession()
 }

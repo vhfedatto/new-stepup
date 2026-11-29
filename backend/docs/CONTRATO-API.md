@@ -32,6 +32,18 @@ POST /auth/login
 - Token ausente, inválido, expirado ou de usuário desativado → **401** em qualquer rota: volte ao login.
 - Papel errado para a rota → **403** (ex.: aluno chamando `/students`).
 
+### Cadastro público (v1.1.2)
+
+```http
+POST /auth/register
+{ "name": "Ana Lima", "email": "ana@exemplo.com", "username": "ana.lima",
+  "password": "senhaForte1", "passwordConfirmation": "senhaForte1", "accountType": "STUDENT" }
+```
+- **201** com o mesmo corpo do login (token + user); a conta já pode usar todas as rotas do seu papel.
+- `accountType`: só `STUDENT` ou `PERSONAL`. Qualquer outro valor → **400**; um campo `role` no corpo é ignorado.
+- Senha: 8–72 caracteres, com letras e números, guardada com BCrypt. Confirmação diferente → **400** `fieldErrors.passwordConfirmation`.
+- E-mail ou username já usados → **409** com `fieldErrors.email` / `fieldErrors.username`. Username segue as regras do @ (formato, reservados).
+
 ## Formato de erro (todas as rotas)
 
 ```json

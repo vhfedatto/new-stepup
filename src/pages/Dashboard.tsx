@@ -1,6 +1,7 @@
 import { ArrowRight, Barbell, Check, CheckCircle, ClipboardText, Plus, UserPlus, UsersThree } from '@phosphor-icons/react'
 import { CSSProperties, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import FeedbackBanner, { useRouteFeedback } from '../components/FeedbackBanner'
 import SectionHeader from '../components/SectionHeader'
 import StateMessage from '../components/StateMessage'
 import StudentAvatar from '../components/StudentAvatar'
@@ -22,6 +23,7 @@ export default function Dashboard() {
   const [error, setError] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const firstName = getSession()?.user.name.split(' ')[0] ?? 'personal'
+  const [feedback, setFeedback] = useRouteFeedback() // v1.1.2: boas-vindas após o cadastro
 
   useEffect(() => {
     let active = true
@@ -72,6 +74,7 @@ export default function Dashboard() {
       </div>
     </header>
 
+    {feedback && <div className="home-section"><FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} /></div>}
     {error && <div className="home-section"><StateMessage kind="error" text="Não foi possível carregar seus dados agora." onRetry={() => setReloadKey(key => key + 1)} /></div>}
 
     {setupPending && <section className="home-section setup-module" aria-label="Primeiros passos">

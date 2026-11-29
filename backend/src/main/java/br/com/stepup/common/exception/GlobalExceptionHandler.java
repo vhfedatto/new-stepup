@@ -69,6 +69,13 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, ex.getMessage(), req);
     }
 
+    /** v1.1.2 — conflito de um campo (cadastro: e-mail/username em uso): 409 com fieldErrors. */
+    @ExceptionHandler(FieldConflictException.class)
+    public ResponseEntity<ApiError> handleFieldConflict(FieldConflictException ex, HttpServletRequest req) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError(Instant.now(), 409, "Conflict",
+                ex.getMessage(), req.getRequestURI(), ex.fieldErrors()));
+    }
+
     /**
      * v1.1.1 — 409 de medida no mesmo dia: mesmo formato do ApiError + {@code code} e as observações existentes
      * (o cliente oferece "corrigir a existente" ou "registrar nova medição").

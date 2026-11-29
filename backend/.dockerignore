@@ -1,0 +1,12 @@
+# Nunca levar segredos nem artefatos locais para a imagem.
+.env
+.env.*
+!.env.example
+target/
+docs/
+.mvn/
+mvnw
+mvnw.cmd
+*.iml
+.idea/
+.vscode/

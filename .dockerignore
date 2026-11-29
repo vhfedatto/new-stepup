@@ -1,0 +1,16 @@
+# Contexto do build do FRONTEND (Dockerfile da raiz). O backend tem o próprio contexto (backend/).
+.git
+node_modules
+dist
+dist-e2e
+backend
+e2e
+scripts
+test-results
+playwright-report
+documentacao-steps
+.stepup-backups
+.vscode
+.env
+.env.*
+*.log

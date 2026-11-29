@@ -35,7 +35,7 @@ if (!process.env.DB_PASSWORD) fail('defina DB_PASSWORD (senha do PostgreSQL loca
 
 const ready = spawnSync('docker', ['exec', container, 'pg_isready', '-U', dbUser], { encoding: 'utf8' })
 if (ready.error || ready.status !== 0) {
-  fail(`PostgreSQL indisponível no container "${container}". Suba com: cd backend; docker compose up -d`)
+  fail(`PostgreSQL indisponível no container "${container}". Suba com (na raiz): docker compose up -d db`)
 }
 
 const exists = psql('postgres', `SELECT 1 FROM pg_database WHERE datname = '${E2E_DB}'`).trim() === '1'

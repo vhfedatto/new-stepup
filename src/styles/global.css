@@ -7597,3 +7597,32 @@ a.client-row:hover { border-color: var(--color-primary-light); }
 .client-copy strong { overflow-wrap: anywhere; }
 .client-copy small { color: var(--color-muted); font-size: .72rem; overflow-wrap: anywhere; }
 .client-copy .client-access { color: var(--color-text); }
+
+/* ================================================================ v1.1.2 — cadastro público (Criar conta) */
+.account-type { display: grid; gap: 8px; margin: 0 0 6px; padding: 0; border: 0; }
+.account-type legend { margin-bottom: 6px; padding: 0; font-size: .75rem; font-weight: 500; }
+.account-type-option {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) ease, background var(--dur-fast) ease;
+}
+.account-type-option input { position: absolute; opacity: 0; pointer-events: none; }
+.account-type-option > svg { color: var(--color-primary); }
+.account-type-option span { display: grid; gap: 2px; }
+.account-type-option strong { font-size: .84rem; }
+.account-type-option small { color: var(--color-muted); font-size: .72rem; font-weight: 400; }
+.account-type-option:hover { border-color: var(--color-primary-light); }
+.account-type-option.selected { background: var(--color-primary-soft); border-color: var(--color-primary); }
+.account-type-option:has(input:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.auth-card .field-hint, .auth-card .field-error { margin-top: -2px; font-size: .72rem; }
+.auth-switch { margin: 18px 0 0; color: var(--color-muted); font-size: .8rem; text-align: center; }
+.auth-switch a { color: var(--color-primary); font-weight: 600; }

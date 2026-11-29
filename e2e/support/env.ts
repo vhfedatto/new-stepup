@@ -8,7 +8,8 @@ const DEMO_API_PORT = '8080'
 
 export function e2eApiUrl(raw = process.env.E2E_API_URL ?? `http://127.0.0.1:${E2E_API_PORT}`) {
   const url = new URL(raw)
-  if (url.port === DEMO_API_PORT) {
+  // v1.1.2: 3000 = frontend do Docker, que encaminha /api para a API da demonstração.
+  if (url.port === DEMO_API_PORT || url.port === '3000') {
     throw new Error(`E2E recusado: ${raw} é a API da demonstração (banco stepup). Os E2E só rodam contra a API isolada (porta ${E2E_API_PORT}, banco stepup_e2e).`)
   }
   return raw.replace(/\/$/, '')
