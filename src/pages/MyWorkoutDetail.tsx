@@ -10,7 +10,7 @@ import StateMessage from '../components/StateMessage'
 import SwapIcon from '../components/SwapIcon'
 import WorkoutExerciseList from '../components/WorkoutExerciseList'
 import WorkoutHero from '../components/WorkoutHero'
-import { errorMessage } from '../services/api'
+import { ApiError, errorMessage } from '../services/api'
 import {
   Execution, finishExecution, getExecution, getMyWorkout, listMyWorkouts, recordExercise, startExecution, undoExercise,
   WorkoutDetail, WorkoutSummary,
@@ -106,6 +106,22 @@ export default function MyWorkoutDetail() {
     }
   }
 
+  /**
+   * v0.1.10: 409 ao registrar/desfazer = a execução mudou no servidor (finalizada ou reiniciada em outro
+   * aparelho). A tela volta ao estado real em vez de continuar mostrando a execução antiga.
+   */
+  function resyncAfterConflict(err: unknown) {
+    if (!id || !(err instanceof ApiError) || err.status !== 409) return
+    getExecution(id).then(current => {
+      setExecution(current)
+      if (!current) {
+        setOpen(null)
+        setItemError(null)
+        setStartError(err.message)
+      }
+    }).catch(() => undefined)
+  }
+
   async function handleRecord(position: number, reps: number[], note: string) {
     if (!id || inFlight.current) return
     inFlight.current = true
@@ -120,6 +136,7 @@ export default function MyWorkoutDetail() {
       setOpen(next)
     } catch (err) {
       setItemError({ position, text: errorMessage(err, 'Não foi possível registrar. Tente novamente.') })
+      resyncAfterConflict(err)
     } finally {
       inFlight.current = false
       setSavingPosition(null)
@@ -136,6 +153,7 @@ export default function MyWorkoutDetail() {
       setOpen(position)
     } catch (err) {
       setItemError({ position, text: errorMessage(err, 'Não foi possível desfazer. Tente novamente.') })
+      resyncAfterConflict(err)
     } finally {
       inFlight.current = false
       setSavingPosition(null)

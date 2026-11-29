@@ -63,6 +63,9 @@ v0.1.8: cada item de `/students` é um **vínculo** personal ↔ conta de aluno 
   As medidas viram o primeiro registro do histórico (autor: o personal). Vínculo `CREATED` nasce com ver/editar a ficha.
 - `PUT` em vínculo `LINKED` → **403**: a conta é do aluno; o personal não altera nome, e-mail nem senha.
 - `DELETE`: encerra o vínculo. O login só é desativado se a conta for `CREATED` por este personal e não houver outro vínculo ativo.
+- **v0.1.10:** um vínculo encerrado que volta por convite aceito (`POST /me/link-requests/{id}/accept`) reativa o
+  mesmo `id` e passa a ser `LINKED`, mesmo que tenha nascido `CREATED`: o personal não recupera a edição de nome,
+  e-mail e senha (`PUT` → 403), e encerrar de novo não desativa o login. Permissões na ficha voltam desligadas.
 
 ### Vinculação por @username (v0.1.8)
 | Método | Rota | Corpo | Sucesso |
@@ -142,6 +145,12 @@ iniciada e não finalizada do treino, ou `null`. Vale para `GET /workouts`, `GET
 `GET /me/workouts` (mesmas regras de acesso). Calculado em lote (uma consulta para a lista). Clientes antigos podem
 ignorar o campo. `GET /me/evolution` e `GET /students/{id}/evolution` passaram a devolver até 30 exercícios em
 `exercises` (antes 8).
+
+**v0.1.10 (correção):** a lista de treinos **ativos** do personal (`GET /workouts`, `GET /workouts?studentId=`) só
+traz treinos de alunos com vínculo ativo. Antes, os treinos de um aluno removido continuavam na lista e nas contagens
+do painel, embora o aluno já não os visse. Nada muda no banco: `GET /workouts/{id}` e `GET /workouts/{id}/sessions`
+continuam respondendo (histórico), `GET /workouts?status=archived` continua listando os arquivados de qualquer
+aluno (restaurar o de aluno removido → 409, como antes), e um revínculo traz os treinos de volta.
 ### Ciclo de vida do treino (v0.1.7)
 
 - **Ativo** (`active: true`): o aluno vê e conclui.

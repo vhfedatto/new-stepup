@@ -10,9 +10,14 @@
  *                          nome com carimbo de 13 dígitos (Date.now() dos E2E/roteiros) E e-mail @test.dev.
  *                          Login do aluno é bloqueado; treinos e conclusões continuam no banco.
  *  --archive-test-workouts arquiva (POST /workouts/{id}/archive, reversível) treinos ativos com carimbo de 13 dígitos no nome.
+ *  --deactivate-test-exercises (v0.1.10) desativa (DELETE /exercises/{id}, exclusão LÓGICA já existente) exercícios
+ *                          com carimbo de 13 dígitos no nome (criados por E2E/roteiros). Treinos antigos que os usam
+ *                          não mudam: exercício desativado continua no treino e no histórico.
  *
  * Segurança: só API local (localhost/127.0.0.1) salvo --allow-remote; credenciais por variável de ambiente;
  * nunca altera alunos reais (o filtro de teste exige o carimbo E o domínio @test.dev); nada é apagado fisicamente.
+ * Recusa a porta 8081 (API dos E2E, banco stepup_e2e): demonstração e testes não se misturam.
+ * Ordem sugerida: primeiro sem --apply (simulação), conferir a lista, depois repetir com --apply.
  *
  * Uso (PowerShell):
  *   $env:STEPUP_SEED_EMAIL="personal@stepup.dev"; $env:STEPUP_SEED_PASSWORD="..."
@@ -40,6 +45,7 @@ const actions = {
   renameSeed: flag('--rename-seed-student'),
   deactivateTest: flag('--deactivate-test'),
   archiveTestWorkouts: flag('--archive-test-workouts'),
+  deactivateTestExercises: flag('--deactivate-test-exercises'),
 }
 
 function fail(message) {
@@ -53,7 +59,8 @@ try { host = new URL(apiUrl).hostname } catch { fail(`URL inválida: ${apiUrl}`)
 if (!['localhost', '127.0.0.1', '::1'].includes(host) && !flag('--allow-remote')) {
   fail(`Recusado: ${host} não é local. Para outro ambiente, confirme conscientemente com --allow-remote.`)
 }
-if (!Object.values(actions).some(Boolean)) fail('Nada a fazer: use --create-demo, --rename-seed-student, --deactivate-test e/ou --archive-test-workouts.')
+if (new URL(apiUrl).port === '8081') fail('Recusado: a porta 8081 é a API dos testes E2E (banco stepup_e2e), não a da demonstração.')
+if (!Object.values(actions).some(Boolean)) fail('Nada a fazer: use --create-demo, --rename-seed-student, --deactivate-test, --archive-test-workouts e/ou --deactivate-test-exercises.')
 const email = process.env.STEPUP_SEED_EMAIL
 const password = process.env.STEPUP_SEED_PASSWORD
 if (!email || !password) fail('Defina STEPUP_SEED_EMAIL e STEPUP_SEED_PASSWORD (conta PERSONAL).')
@@ -125,6 +132,16 @@ if (actions.archiveTestWorkouts) {
     console.log(`  ▫ ${apply ? 'arquivado    ' : 'a arquivar   '} ${workout.name} (${workout.studentName})`)
   }
   summary.push(`${targets.length} treino(s) de teste ${apply ? 'arquivado(s)' : 'a arquivar'} (reversível em Treinos › Arquivados)`)
+}
+
+if (actions.deactivateTestExercises) {
+  const exercises = await request('/exercises', { token })
+  const targets = exercises.filter(exercise => TEST_NAME.test(exercise.name))
+  for (const exercise of targets) {
+    if (apply) await request(`/exercises/${exercise.id}`, { method: 'DELETE', token })
+    console.log(`  - ${apply ? 'desativado   ' : 'a desativar  '} exercício ${exercise.name}`)
+  }
+  summary.push(`${targets.length} exercício(s) de teste ${apply ? 'desativado(s)' : 'a desativar'} (treinos antigos não mudam)`)
 }
 
 console.log(`\nResumo: ${summary.join('; ')}.`)

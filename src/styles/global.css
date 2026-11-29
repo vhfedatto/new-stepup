@@ -7001,3 +7001,37 @@ button.attention-item:hover { background: color-mix(in srgb, var(--color-primary
   a.attention-item,
   button.attention-item { transition: none; }
 }
+
+/* ================================================================ v0.1.10: celular deitado (altura baixa)
+   Com ~360px de altura, cabeçalho fixo + painel de descanso/finalizar + navegação inferior cobriam a lista
+   inteira e o aluno não alcançava "Concluir como prescrito". Em telas baixas o painel volta ao fluxo (fim da
+   lista, como no desktop) e o cabeçalho rola junto; a navegação inferior continua fixa. */
+@media (max-width: 899px) and (max-height: 520px) {
+  .mobile-app-header {
+    position: static;
+  }
+
+  .complete-panel,
+  .with-bottom-nav .complete-panel {
+    position: static;
+    margin: 26px 0 0;
+    padding: 0;
+    background: none;
+    border-top: 0;
+    backdrop-filter: none;
+  }
+}
+
+/* v0.1.10: "Ver dados" e "Ver exercícios registrados" tinham 17px de altura de toque no celular. */
+.chart-table > summary,
+.session-detail > summary {
+  padding-block: 11px;
+}
+
+/* v0.1.10: em 360px o rótulo "treinos ativos" do painel era cortado ("treinos ati…"); quebra a linha. */
+@media (max-width: 400px) {
+  .dash-stats span {
+    line-height: 1.2;
+    white-space: normal;
+  }
+}

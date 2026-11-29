@@ -40,9 +40,12 @@ public class Student {
     @Column(nullable = false)
     private boolean active = true;
 
-    /** CREATED = conta criada por este personal; LINKED = conta existente, vinculada por solicitação aceita. */
+    /**
+     * CREATED = conta criada por este personal; LINKED = conta existente, vinculada por solicitação aceita.
+     * Só muda num sentido: CREATED → LINKED quando um vínculo encerrado volta por solicitação ({@link #relink()}).
+     */
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 10, updatable = false)
+    @Column(nullable = false, length = 10)
     private LinkOrigin origin = LinkOrigin.CREATED;
 
     @Column(name = "can_view_measurements", nullable = false)
@@ -98,9 +101,15 @@ public class Student {
         this.permissionsUpdatedBy = byUserId;
     }
 
-    /** Novo vínculo aceito sobre um vínculo antigo encerrado: reativa sem permissões sobre a ficha. */
+    /**
+     * Novo vínculo aceito sobre um vínculo antigo encerrado: reativa sem permissões sobre a ficha.
+     * v0.1.10: passa a valer como LINKED. A conta seguiu ativa sem este personal (pertence ao aluno) e voltou
+     * por consentimento: o personal não recupera o poder de trocar nome, e-mail ou senha, e encerrar o
+     * vínculo de novo não desativa o login.
+     */
     public void relink() {
         this.active = true;
+        this.origin = LinkOrigin.LINKED;
         this.canViewMeasurements = false;
         this.canEditMeasurements = false;
         this.permissionsUpdatedAt = Instant.now();

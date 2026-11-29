@@ -87,9 +87,17 @@ public class WorkoutService {
         return list(personalId, studentId, true);
     }
 
-    /** active = true: ativos (padrão, contrato original); false: arquivados. */
+    /**
+     * active = true: ativos (padrão, contrato original), só de alunos com vínculo ativo; false: arquivados
+     * (inclui os de alunos removidos, para consulta do histórico; restaurar esses responde 409).
+     */
     @Transactional(readOnly = true)
     public List<WorkoutSummaryResponse> list(Long personalId, Long studentId, boolean active) {
+        if (active) {
+            return summaries.of(studentId == null
+                    ? workouts.findAllByPersonalIdAndActiveTrueAndStudentActiveTrueOrderByCreatedAtDesc(personalId)
+                    : workouts.findAllByPersonalIdAndStudentIdAndActiveTrueAndStudentActiveTrueOrderByCreatedAtDesc(personalId, studentId));
+        }
         List<Workout> result = (studentId == null)
                 ? workouts.findAllByPersonalIdAndActiveOrderByCreatedAtDesc(personalId, active)
                 : workouts.findAllByPersonalIdAndStudentIdAndActiveOrderByCreatedAtDesc(personalId, studentId, active);

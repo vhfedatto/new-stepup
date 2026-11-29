@@ -18,7 +18,12 @@ export default function StudentFormPage() {
     if (!id) return
     let active = true
     getStudentById(id)
-      .then((item) => { if (active) setStudent(item) })
+      .then((item) => {
+        if (!active) return
+        // Conta própria (vínculo por convite): a API recusa a edição; a tela explica em vez de oferecer o formulário.
+        if (item.origin === 'LINKED') setLoadError('Este aluno tem conta própria: só ele altera nome, e-mail e senha.')
+        else setStudent(item)
+      })
       .catch((error) => { if (active) setLoadError(errorMessage(error, 'Não foi possível encontrar esse aluno.')) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }

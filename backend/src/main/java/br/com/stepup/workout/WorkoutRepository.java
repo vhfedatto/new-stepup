@@ -35,6 +35,17 @@ public interface WorkoutRepository extends JpaRepository<Workout, Long> {
     @EntityGraph(attributePaths = {"student", "student.user"})
     List<Workout> findAllByPersonalIdAndStudentIdAndActiveOrderByCreatedAtDesc(Long personalId, Long studentId, boolean active);
 
+    /**
+     * v0.1.10: treinos ATIVOS do personal só de vínculos ativos. Aluno removido (vínculo encerrado) não vê
+     * mais os treinos; eles também saem das listas e contagens do personal. Nada é alterado no banco: o
+     * detalhe por id e as conclusões continuam consultáveis, e um revínculo os traz de volta.
+     */
+    @EntityGraph(attributePaths = {"student", "student.user"})
+    List<Workout> findAllByPersonalIdAndActiveTrueAndStudentActiveTrueOrderByCreatedAtDesc(Long personalId);
+
+    @EntityGraph(attributePaths = {"student", "student.user"})
+    List<Workout> findAllByPersonalIdAndStudentIdAndActiveTrueAndStudentActiveTrueOrderByCreatedAtDesc(Long personalId, Long studentId);
+
     // --- visão do aluno (só treinos ativos)
 
     @EntityGraph(attributePaths = {"student", "student.user"})
