@@ -17,6 +17,7 @@ import MyWorkoutDetail from './pages/MyWorkoutDetail'
 import MyEvolution from './pages/MyEvolution'
 import MyProfile from './pages/MyProfile'
 import LinkStudent from './pages/LinkStudent'
+import PersonalProfile from './pages/PersonalProfile'
 import { getSession, homePathFor } from './services/session'
 
 function HomeRedirect() {
@@ -42,6 +43,8 @@ export default function App() {
         <Route path="/workouts/new" element={<WorkoutBuilder />} />
         <Route path="/workouts/:id" element={<WorkoutDetailPage />} />
         <Route path="/workouts/:id/edit" element={<WorkoutBuilder />} />
+        {/* v1.1.1: "Meu perfil" do personal. O perfil de um ALUNO para o personal continua em /students/:id. */}
+        <Route path="/profile" element={<PersonalProfile />} />
       </Route>
       <Route element={<ProtectedRoute />}>
         <Route path="/settings" element={<Settings />} />

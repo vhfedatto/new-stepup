@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, Page, request as playwrightRequest, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
+import { API_URL } from './support/env'
 
 /**
  * v0.1.9 — execução guiada (confirmação em um toque, ajuste, correção), descanso opcional, Início orientado
@@ -9,8 +10,6 @@ import { randomUUID } from 'node:crypto'
 const PASSWORD = 'stepup123'
 const PERSONAL = 'personal@stepup.dev'
 const OTHER_PERSONAL = 'outro@stepup.dev'
-const target = process.env.E2E_TARGET ?? (process.env.npm_lifecycle_event === 'test:e2e:dev' ? 'dev' : 'preview')
-const API_URL = process.env.E2E_API_URL ?? (target === 'dev' ? 'http://localhost:8080' : 'http://127.0.0.1:8081')
 
 const unique = () => `${Date.now()}${Math.floor(Math.random() * 1000)}`
 type Ctx = { api: APIRequestContext; headers: Record<string, string> }
@@ -198,8 +197,11 @@ test.describe('v0.1.9 — experiência do aluno e acompanhamento', () => {
     // Registrar a primeira medida pela Ficha (vínculo CREATED: pode editar) tira o aviso.
     await personal.getByRole('button', { name: /Ficha sem medidas/ }).click()
     await expect(personal).toHaveURL(/tab=ficha/)
-    await personal.getByLabel('Peso (kg)').fill('72')
+    // v1.1.1: formulário em diálogo (resumo → Registrar → diálogo).
     await personal.getByRole('button', { name: 'Registrar medida' }).click()
+    const dialog = personal.getByRole('dialog', { name: 'Registrar medida' })
+    await dialog.getByLabel('Peso (kg)').fill('72')
+    await dialog.getByRole('button', { name: 'Registrar medida' }).click()
     await expect(personal.getByText('Medida registrada.')).toBeVisible()
     await expect(personal.locator('.ficha-status')).toContainText('registrada por Personal Demo')
     await personal.getByRole('button', { name: 'Visão geral' }).click()
@@ -216,7 +218,7 @@ test.describe('v0.1.9 — experiência do aluno e acompanhamento', () => {
     const student = await (await browser.newContext()).newPage()
     await login(student, data.email)
     await student.getByRole('link', { name: /Ficha física/ }).click()
-    await expect(student.locator('.ficha-access')).toContainText('Personal Demo · vê e registra')
+    await expect(student.locator('.ficha-access')).toContainText('Visível para Personal Demo')
     await expect(student.locator('.measure-list li').first()).toContainText('por Personal Demo')
 
     // Isolamento: outro personal não acessa a evolução nem o perfil deste aluno.

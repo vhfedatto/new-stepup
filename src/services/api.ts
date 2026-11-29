@@ -8,7 +8,8 @@ export const UNAUTHORIZED_EVENT = 'stepup:unauthorized'
 
 /** Erro no formato padrão da API: { status, message, fieldErrors }. status 0 = falha de rede. */
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public fieldErrors: Record<string, string> = {}) {
+  /** v1.1.1: code + payload completo para conflitos que o front trata (ex.: SAME_DAY_MEASUREMENT). */
+  constructor(public status: number, message: string, public fieldErrors: Record<string, string> = {}, public code?: string, public payload?: unknown) {
     super(message)
     this.name = 'ApiError'
   }
@@ -52,13 +53,13 @@ export async function apiFetch(path: string, { method = 'GET', body, headers = {
 
   if (response.ok) return response
 
-  const payload = await response.json().catch(() => null) as { message?: string; fieldErrors?: Record<string, string> } | null
+  const payload = await response.json().catch(() => null) as { message?: string; fieldErrors?: Record<string, string>; code?: string } | null
   if (response.status === 401 && auth) {
     clearSession()
     window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
   }
   const fieldErrors = payload?.fieldErrors ?? {}
-  throw new ApiError(response.status, friendlyMessage(response.status, payload?.message, Object.keys(fieldErrors).length > 0, auth), fieldErrors)
+  throw new ApiError(response.status, friendlyMessage(response.status, payload?.message, Object.keys(fieldErrors).length > 0, auth), fieldErrors, payload?.code, payload)
 }
 
 /**

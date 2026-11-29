@@ -7035,3 +7035,298 @@ button.attention-item:hover { background: color-mix(in srgb, var(--color-primary
     white-space: normal;
   }
 }
+
+/* ================================================================ v1.1.1 — perfis, ficha e correção de medidas */
+
+/* ---------------------------------------------------------------- menu da conta (avatar/nome) */
+.header-menu-popover a.active { color: var(--color-primary-dark); background: var(--color-surface-soft); }
+.user-menu .header-menu-popover { min-width: 210px; }
+.user-menu .header-menu-user strong { overflow-wrap: anywhere; }
+
+@media (min-width: 900px) {
+  .user-menu-sidebar { width: 100%; }
+
+  .user-menu-sidebar summary {
+    display: flex;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    height: auto;
+    min-height: 56px;
+    padding: 10px;
+    color: var(--color-text);
+    background: var(--color-surface-soft);
+    border-radius: 14px;
+    text-align: left;
+  }
+
+  .user-menu-sidebar summary:hover,
+  .user-menu-sidebar[open] summary { background: color-mix(in srgb, var(--color-primary-soft) 70%, var(--color-surface-soft)); }
+
+  .user-menu-sidebar summary .student-avatar {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    color: var(--color-on-brand);
+    background: var(--gradient-brand);
+    font-size: .66rem;
+  }
+
+  .user-menu-copy { display: grid; min-width: 0; font-size: .74rem; }
+  .user-menu-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .user-menu-copy span { color: var(--color-muted); font-size: .68rem; }
+
+  /* Rodapé da barra lateral: o menu abre para cima, na largura do bloco. */
+  .user-menu-sidebar .header-menu-popover {
+    top: auto;
+    right: 0;
+    bottom: calc(100% + 6px);
+    left: 0;
+    min-width: 0;
+  }
+
+  details.user-menu-sidebar[open] > .header-menu-popover { transform-origin: bottom center; }
+}
+
+/* ---------------------------------------------------------------- diálogo de formulário */
+.form-dialog {
+  width: min(calc(100% - 32px), 460px);
+  max-width: none;
+  max-height: min(calc(100dvh - 32px), 720px);
+  padding: 0;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-menu);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.form-dialog[open] { animation: dialog-in .2s var(--ease-out) both; }
+.form-dialog::backdrop { background: rgba(19, 34, 26, .45); }
+.form-dialog[open]::backdrop { animation: fade-in .2s ease-out both; backdrop-filter: blur(3px); }
+
+.form-dialog-body { display: grid; gap: 14px; padding: 20px 22px 22px; }
+
+.form-dialog-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin: -4px -8px 0 0;
+}
+
+.form-dialog-head h2 { margin: 0; font-size: 1.05rem; line-height: 1.35; overflow-wrap: anywhere; }
+.form-dialog-description { margin: -6px 0 0; color: var(--color-muted); font-size: .78rem; line-height: 1.55; }
+.form-dialog-description b { color: var(--color-text); }
+
+.dialog-form { display: grid; gap: 14px; }
+.dialog-form .form-error { margin: 0; }
+
+/* Campo com rótulo e dica bem separados (antes: rótulo colado ao campo anterior). */
+.field { display: grid; gap: 6px; min-width: 0; }
+.field label { margin: 0; }
+.field small { line-height: 1.45; }
+.dialog-form .form-row-2 { gap: 14px; }
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.input-prefix { position: relative; }
+.input-prefix > span {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  color: var(--color-muted);
+  font-size: .84rem;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.input-prefix input { padding-left: 28px; }
+
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Celular: folha inferior, botões na largura toda e ao alcance do polegar. */
+@media (max-width: 599px) {
+  .form-dialog {
+    width: 100%;
+    max-height: calc(100dvh - 24px);
+    margin: auto 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  .form-dialog[open] { animation-name: sheet-in; }
+  .form-dialog-body { padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); }
+  .dialog-actions { flex-direction: column-reverse; }
+  .dialog-actions .button { width: 100%; }
+}
+
+/* ---------------------------------------------------------------- páginas de perfil */
+.profile-page > .feedback { margin-top: 16px; }
+
+.account-hero { margin-bottom: 4px; }
+.account-hero .profile-hero-copy small { white-space: normal; }
+
+.profile-section {
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+  padding: 18px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.profile-section > .section-header { margin: 0; }
+.profile-section > .field-hint { margin: 0; line-height: 1.5; }
+.profile-page .detail-tabs { margin-top: 22px; }
+.profile-page .detail-tabs + .profile-section { margin-top: 14px; }
+
+@media (min-width: 768px) {
+  .profile-section { padding: 22px 24px; }
+}
+
+/* Resumo da ficha: quatro números legíveis, sem cartões pequenos demais. */
+.ficha-card { display: grid; gap: 14px; }
+.ficha-card .ficha-summary { margin: 0; }
+.ficha-summary dd .unit { color: var(--color-muted); font-size: .76rem; font-weight: 500; }
+.ficha-summary dd.text { font-size: .9rem; line-height: 1.5; }
+.ficha-card .ficha-access { margin: 0; }
+
+.ficha-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+@media (max-width: 520px) {
+  .ficha-actions .button { flex: 1 1 100%; }
+}
+
+/* Dados pessoais / da conta em leitura */
+.account-details { display: grid; margin: 0; }
+
+.account-details > div {
+  display: grid;
+  gap: 2px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.account-details > div:first-child { padding-top: 0; border-top: 0; }
+.account-details dt { color: var(--color-muted); font-size: .7rem; font-weight: 500; }
+.account-details dd { display: grid; gap: 2px; margin: 0; font-size: .86rem; overflow-wrap: anywhere; }
+.account-details dd small { color: var(--color-muted); font-size: .7rem; }
+
+@media (min-width: 600px) {
+  .account-details > div { grid-template-columns: 180px minmax(0, 1fr); align-items: baseline; gap: 16px; }
+}
+
+/* Resumo real do personal (contagens), sem virar outro painel. */
+.account-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.account-summary a {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  transition: border-color var(--dur-fast) ease;
+}
+
+.account-summary a:hover { border-color: color-mix(in srgb, var(--color-primary) 30%, var(--color-border)); }
+.account-summary span { display: inline-flex; align-items: center; gap: 6px; color: var(--color-muted); font-size: .72rem; }
+.account-summary span svg { color: var(--color-accent); }
+.account-summary strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- histórico de medidas */
+.measure-list li {
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: start;
+  padding: 12px 2px;
+}
+
+.measure-date { display: grid; gap: 1px; }
+.measure-date small { font-size: .68rem; }
+.measure-values { align-items: center; }
+.measure-values .chip { min-height: 22px; padding: 2px 8px; font-size: .64rem; }
+
+.measure-side { display: grid; justify-items: end; gap: 2px; }
+.measure-menu summary { width: 40px; height: 40px; }
+.measure-menu .student-menu-popover { min-width: 150px; }
+
+.measure-list li.is-discarded .measure-values b { color: var(--color-muted); font-weight: 500; text-decoration: line-through; }
+.measure-list li.is-discarded .measure-date { opacity: .75; }
+
+.measure-flag {
+  display: inline-flex;
+  flex-basis: 100%;
+  align-items: flex-start;
+  gap: 5px;
+  color: var(--color-warning);
+  font-size: .68rem;
+  line-height: 1.45;
+}
+
+.measure-flag svg { flex: none; margin-top: 2px; }
+
+.measure-audit { flex-basis: 100%; font-size: .7rem; }
+
+.measure-audit > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  color: var(--color-primary-dark);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.measure-audit ol { display: grid; gap: 4px; margin: 2px 0 4px; padding-left: 18px; color: var(--color-muted); line-height: 1.45; }
+
+.weight-trend { display: grid; gap: 8px; }
+.weight-trend > .section-link { display: inline-flex; align-items: center; gap: 5px; justify-self: start; }
+
+/* Aviso de "mesmo dia": cada registro existente com a ação de corrigir. */
+.same-day-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+
+.same-day-list li {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--color-surface-soft);
+  border-radius: var(--radius-md);
+}
+
+.same-day-list li > span { display: grid; gap: 2px; }
+.same-day-list b { font-size: .95rem; font-variant-numeric: tabular-nums; }
+.same-day-list small { color: var(--color-muted); font-size: .72rem; }
+
+@media (min-width: 600px) {
+  .same-day-list li { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .form-dialog[open],
+  .form-dialog[open]::backdrop { animation: none; }
+}
+
+/* Celular: o autor ("por Personal Demo") quebra em duas linhas em vez de espremer valores e avisos. */
+@media (max-width: 520px) {
+  .measure-list li { grid-template-columns: 66px minmax(0, 1fr) minmax(0, 84px); gap: 8px; }
+  .measure-author { overflow-wrap: anywhere; }
+}

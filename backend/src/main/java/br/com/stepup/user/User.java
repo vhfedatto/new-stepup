@@ -63,6 +63,12 @@ public class User {
         this.email = normalizeEmail(email);
     }
 
+    /** v1.1.1 — "Meu perfil": o próprio usuário troca nome e @username (já validado pelo UsernameService). */
+    public void updateAccount(String name, String username) {
+        this.name = name;
+        this.username = Usernames.normalize(username);
+    }
+
     public void changePassword(String passwordHash) {
         this.passwordHash = passwordHash;
     }

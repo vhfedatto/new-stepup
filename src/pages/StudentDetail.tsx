@@ -1,10 +1,10 @@
 import { CalendarBlank, ChartLineUp, CheckCircle, ClipboardText, Info, LockSimple, PencilSimple, Play, Plus, Scales } from '@phosphor-icons/react'
-import { ReactNode, useCallback, useEffect, useState } from 'react'
+import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import BackLink, { useBackTarget } from '../components/BackLink'
 import EvolutionView from '../components/EvolutionView'
-import FeedbackBanner, { useRouteFeedback } from '../components/FeedbackBanner'
-import { FichaStatus, MeasurementForm, MeasurementHistory, ProfileForm, ProfileSummary } from '../components/profile/ProfileParts'
+import FeedbackBanner, { Feedback, useRouteFeedback } from '../components/FeedbackBanner'
+import { FichaEditDialog, FichaStatus, FichaSummary, MeasurementDialog, MeasurementHistory, WeightTrend } from '../components/profile/ProfileParts'
 import Segmented from '../components/Segmented'
 import SectionHeader from '../components/SectionHeader'
 import StateMessage from '../components/StateMessage'
@@ -12,7 +12,7 @@ import StudentAvatar from '../components/StudentAvatar'
 import WorkoutSummaryList from '../components/WorkoutSummaryList'
 import { errorMessage } from '../services/api'
 import { Evolution, EvolutionRange, getStudentEvolution } from '../services/evolution'
-import { addStudentMeasurement, getStudentProfile, listStudentMeasurements, Measurement, PersonalProfile, updateStudentProfile } from '../services/profile'
+import { getStudentProfile, listStudentMeasurements, Measurement, PersonalProfile, studentMeasurementOps, updateStudentProfile } from '../services/profile'
 import { getStudentById, Student } from '../services/students'
 import { listStudentWorkouts, RECENT_DAYS, withoutRecentCompletion, WorkoutSummary } from '../services/workouts'
 import { formatDate, formatDateTime, plural } from '../utils/format'
@@ -70,7 +70,7 @@ function OverviewPanel({ student, workouts, onTab }: { student: Student; workout
     items.push({ key: 'quiet', icon: <CalendarBlank size={18} weight="duotone" />, title: `Sem conclusões nos últimos ${RECENT_DAYS} dias`, text: `Última conclusão em ${formatDate(summary.lastCompletedAt)} (${timeAgo(summary.lastCompletedAt)}).`, tab: 'evolution' })
   }
   if (!profile.canViewMeasurements || !profile.profile) {
-    items.push({ key: 'locked', icon: <LockSimple size={18} weight="duotone" />, title: 'Medidas não liberadas', text: 'O aluno decide quem vê a ficha, em Perfil › Personais e permissões.' })
+    items.push({ key: 'locked', icon: <LockSimple size={18} weight="duotone" />, title: 'Medidas não liberadas', text: 'O aluno decide quem vê a ficha, em Meu perfil › Profissionais.' })
   } else if (profile.profile.current.weightKg == null && profile.profile.current.heightCm == null) {
     items.push({ key: 'no-measure', icon: <Scales size={18} weight="duotone" />, title: 'Ficha sem medidas', text: profile.canEditMeasurements ? 'Você pode registrar a primeira medida na seção Ficha.' : 'O aluno ainda não registrou peso ou altura.', tab: 'ficha' })
   }
@@ -124,14 +124,18 @@ function OverviewPanel({ student, workouts, onTab }: { student: Student; workout
 }
 
 /**
- * Ficha do aluno pela ótica do personal (v0.1.8). Tudo passa pelas permissões do vínculo, decididas pelo
- * aluno e conferidas no backend: sem "ver", a API não devolve medidas; sem "editar", recusa o registro.
+ * Ficha do aluno pela ótica do personal (v0.1.8; v1.1.1 reorganizada). Tudo passa pelas permissões do vínculo,
+ * decididas pelo aluno e conferidas no backend: sem "ver", a API não devolve medidas; sem "editar", recusa
+ * registrar, corrigir e descartar. É o PERFIL DO ALUNO acompanhado — não o "Meu perfil" (rotas e estado separados).
  */
 function FichaPanel({ linkId }: { linkId: string }) {
   const [data, setData] = useState<PersonalProfile | null>(null)
   const [measurements, setMeasurements] = useState<Measurement[]>([])
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+  const [dialog, setDialog] = useState<'register' | 'ficha' | null>(null)
+  const [feedback, setFeedback] = useState<Feedback | null>(null)
+  const ops = useMemo(() => studentMeasurementOps(linkId), [linkId])
 
   useEffect(() => {
     let active = true
@@ -145,31 +149,45 @@ function FichaPanel({ linkId }: { linkId: string }) {
     return () => { active = false }
   }, [linkId, reloadKey])
 
+  const refresh = useCallback(async (message?: string) => {
+    try {
+      const fresh = await getStudentProfile(linkId)
+      setData(fresh)
+      setMeasurements(fresh.canViewMeasurements ? await listStudentMeasurements(linkId) : [])
+      if (message) setFeedback({ text: message })
+    } catch (err) {
+      // Ex.: o aluno revogou a permissão entre a ação e a recarga.
+      setFeedback({ text: errorMessage(err, 'Não foi possível atualizar a ficha.'), tone: 'error' })
+    }
+  }, [linkId])
+
   if (error) return <StateMessage kind="error" text={error} onRetry={() => setReloadKey(key => key + 1)} />
   if (!data) return <StateMessage kind="loading" text="Carregando ficha..." rows={2} />
   if (!data.canViewMeasurements || !data.profile) {
-    return <div className="side-empty"><LockSimple size={22} weight="duotone" aria-hidden="true" /><p>O aluno não liberou a visualização da ficha e das medidas para você. Ele pode liberar em Perfil › Personais e permissões.</p></div>
+    return <div className="side-empty"><LockSimple size={22} weight="duotone" aria-hidden="true" /><p>O aluno não liberou a visualização da ficha e das medidas para você. Ele pode liberar em Meu perfil › Profissionais.</p></div>
   }
   const profile = data.profile
+  const canEdit = data.canEditMeasurements
   return <>
-    <section className="evo-card">
-      <SectionHeader title="Ficha" action={<span className={`chip${data.canEditMeasurements ? ' chip-done' : ''}`}>{data.canEditMeasurements ? 'Pode editar' : 'Somente leitura'}</span>} />
-      <ProfileSummary profile={profile} />
-      <FichaStatus profile={profile} measurements={measurements} ownerId={profile.userId} />
-      {data.canEditMeasurements
-        ? <ProfileForm idPrefix="student" profile={profile} onSave={async input => { setData(await updateStudentProfile(linkId, input)) }} />
-        : <p className="field-hint">O aluno permitiu só a visualização. Para registrar medidas, ele precisa liberar a edição.</p>}
+    <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+    <section className="profile-section">
+      <SectionHeader title="Ficha" action={<span className={`chip${canEdit ? ' chip-done' : ''}`}>{canEdit ? 'Pode editar' : 'Somente leitura'}</span>} />
+      <FichaSummary profile={profile}
+        footer={<FichaStatus profile={profile} measurements={measurements} ownerId={profile.userId} />}
+        actions={canEdit ? <>
+          <button className="button" type="button" onClick={() => setDialog('register')}><Plus size={18} weight="bold" />Registrar medida</button>
+          <button className="button secondary" type="button" onClick={() => setDialog('ficha')}><PencilSimple size={18} />Editar ficha</button>
+        </> : undefined} />
+      {!canEdit && <p className="field-hint">O aluno permitiu só a visualização. Para registrar ou corrigir medidas, ele precisa liberar a edição.</p>}
     </section>
-    <section className="evo-card">
+    <section className="profile-section">
       <SectionHeader title="Medidas" />
-      {data.canEditMeasurements && <MeasurementForm idPrefix="student-measure" onSubmit={async (input, key) => {
-        await addStudentMeasurement(linkId, input, key)
-        const [fresh, list] = await Promise.all([getStudentProfile(linkId), listStudentMeasurements(linkId)])
-        setData(fresh)
-        setMeasurements(list)
-      }} />}
-      <MeasurementHistory items={measurements} ownerId={profile.userId} />
+      <WeightTrend items={measurements} />
+      <MeasurementHistory items={measurements} ownerId={profile.userId} ops={canEdit ? ops : undefined} onChanged={refresh} />
     </section>
+    {dialog === 'register' && <MeasurementDialog initial={{ kind: 'register' }} ops={ops} onClose={() => setDialog(null)} onDone={message => refresh(message)} />}
+    {dialog === 'ficha' && <FichaEditDialog profile={profile} onClose={() => setDialog(null)}
+      onSave={async input => { setData(await updateStudentProfile(linkId, input)); setFeedback({ text: 'Ficha salva.' }) }} />}
   </>
 }
 

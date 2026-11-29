@@ -1,20 +1,36 @@
 import { existsSync } from 'node:fs'
 import { defineConfig, devices } from '@playwright/test'
+import { e2eApiUrl } from './e2e/support/env'
 
 const installedChrome = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
 const executablePath = process.env.PLAYWRIGHT_EXECUTABLE_PATH ?? (existsSync(installedChrome) ? installedChrome : undefined)
 
 /**
- * Dois alvos (v0.1.8):
- *  - preview (padrão, `npm run test:e2e`): build de produção (dist-e2e, gerado pelo script antes do
- *    Playwright) servido por `vite preview` em 4173, contra a API ISOLADA em 8081 com o banco `stepup_e2e`
- *    (scripts/e2e-backend.mjs). Nada é gravado no banco da demonstração.
- *  - dev (`npm run test:e2e:dev` ou E2E_TARGET=dev): servidor de desenvolvimento em 5173 contra a API de
- *    desenvolvimento em 8080 (comportamento anterior, para depurar com HMR).
- * Servidores já rodando nas mesmas portas são reaproveitados.
+ * Dois alvos, SEMPRE contra a API ISOLADA dos E2E (8081, banco `stepup_e2e`, scripts/e2e-backend.mjs):
+ *  - preview (padrão, `npm run test:e2e`): build de produção (dist-e2e) servido por `vite preview` em 4173.
+ *  - dev (`npm run test:e2e:dev` ou E2E_TARGET=dev): servidor de desenvolvimento com HMR em 5174, no modo
+ *    `e2e` (VITE_API_URL do .env.e2e = 8081).
+ * v1.1.1: o alvo dev usava a API 8080 (banco da DEMONSTRAÇÃO) e reaproveitava o Vite do desenvolvedor em 5173
+ * (que também fala com a 8080). Era assim que "Aluno E2E <carimbo>" aparecia na apresentação. Agora a porta do
+ * front é própria (5174, --strictPort) e apontar a API para a 8080 é recusado (e2e/support/env.ts).
+ * Servidores já rodando NAS PORTAS DOS E2E são reaproveitados.
  */
 const target = process.env.E2E_TARGET ?? (process.env.npm_lifecycle_event === 'test:e2e:dev' ? 'dev' : 'preview')
-const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? (target === 'dev' ? 'http://127.0.0.1:5173' : 'http://127.0.0.1:4173')
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? (target === 'dev' ? 'http://127.0.0.1:5174' : 'http://127.0.0.1:4173')
+if (new URL(baseURL).port === '5173') {
+  throw new Error('E2E recusado: 5173 é o Vite de desenvolvimento, ligado à API da demonstração. Use os alvos preview (4173) ou dev (5174).')
+}
+const apiUrl = e2eApiUrl()
+
+const isolatedBackend = {
+  // Tempo de SUBIDA do servidor (Maven + Flyway), não dos testes.
+  command: 'node scripts/e2e-backend.mjs',
+  url: `${apiUrl}/actuator/health`,
+  reuseExistingServer: true,
+  timeout: 240_000,
+  stdout: 'ignore' as const,
+  stderr: 'pipe' as const,
+}
 
 export default defineConfig({
   testDir: './e2e',
@@ -31,22 +47,17 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: target === 'dev'
-    ? {
-        command: 'npm.cmd run dev -- --host 127.0.0.1',
-        url: 'http://127.0.0.1:5173',
-        reuseExistingServer: true,
-        timeout: 120_000,
-      }
-    : [
+    ? [
+        isolatedBackend,
         {
-          // Tempo de SUBIDA do servidor (Maven + Flyway), não dos testes.
-          command: 'node scripts/e2e-backend.mjs',
-          url: 'http://127.0.0.1:8081/actuator/health',
+          command: 'npm.cmd run dev -- --mode e2e --host 127.0.0.1 --port 5174 --strictPort',
+          url: 'http://127.0.0.1:5174',
           reuseExistingServer: true,
-          timeout: 240_000,
-          stdout: 'ignore',
-          stderr: 'pipe',
+          timeout: 120_000,
         },
+      ]
+    : [
+        isolatedBackend,
         {
           command: 'node scripts/e2e-preview.mjs',
           url: 'http://127.0.0.1:4173',

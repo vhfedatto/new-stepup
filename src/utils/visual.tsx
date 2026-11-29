@@ -1,4 +1,4 @@
-import { ArrowsDownUp, Barbell, Chair, Gear, HandFist, HandGrabbing, Heartbeat, PersonArmsSpread, PersonSimpleRun, PersonSimpleTaiChi, SneakerMove, Target } from '@phosphor-icons/react'
+import { ArrowsDownUp, Barbell, Chair, Gear, HandFist, HandGrabbing, Heartbeat, PersonArmsSpread, PersonSimpleBike, PersonSimpleRun, PersonSimpleTaiChi, PersonSimpleWalk, SneakerMove, Stairs, Target } from '@phosphor-icons/react'
 import { ReactNode } from 'react'
 
 const normalize = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -34,6 +34,11 @@ export function equipmentIcon(equipment: string | undefined, size = 14, weight: 
     case 'barra fixa': return <HandGrabbing size={size} weight={weight} />
     case 'banco': return <Chair size={size} weight={weight} />
     case 'peso corporal': return <PersonSimpleTaiChi size={size} weight={weight} />
+    // v1.1.1: equipamentos de cardio do catálogo ampliado
+    case 'esteira': return <PersonSimpleRun size={size} weight={weight} />
+    case 'bicicleta ergometrica': return <PersonSimpleBike size={size} weight={weight} />
+    case 'eliptico': return <PersonSimpleWalk size={size} weight={weight} />
+    case 'step': return <Stairs size={size} weight={weight} />
     default: return null
   }
 }

@@ -13,14 +13,11 @@ async function login(page: Page, email: string, password: string) {
   }
 }
 
+/** v1.1.1: "Sair" fica no menu da conta (avatar/nome), na barra lateral (desktop) ou no cabeçalho (celular). */
 async function logout(page: Page) {
-  const desktopLogout = page.locator('.sidebar-logout')
-  if (await desktopLogout.isVisible()) {
-    await desktopLogout.click()
-  } else {
-    await page.locator('.header-menu summary').click()
-    await page.locator('.header-menu-popover button').click()
-  }
+  const menu = page.locator('details.user-menu').filter({ visible: true }).first()
+  await menu.locator('summary').click()
+  await menu.getByRole('button', { name: 'Sair' }).click()
   await expect(page).toHaveURL(/\/login$/)
 }
 

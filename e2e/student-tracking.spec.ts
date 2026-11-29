@@ -1,15 +1,14 @@
 import { APIRequestContext, expect, Page, request as playwrightRequest, test } from '@playwright/test'
+import { API_URL } from './support/env'
 
 /**
  * v0.1.8 — vínculo por @username, permissões da ficha, registro por exercício e dashboards.
  * Preparação (alunos, exercícios, treinos) pela API, para que cada teste exercite pela interface só o que valida.
- * Roda no banco E2E isolado (alvo preview) ou na API de desenvolvimento (alvo dev); dados com sufixo único.
+ * Roda sempre no banco E2E isolado (API 8081; v1.1.1: também no alvo dev); dados com sufixo único.
  */
 const PASSWORD = 'stepup123'
 const PERSONAL = 'personal@stepup.dev'
 const OTHER_PERSONAL = 'outro@stepup.dev'
-const target = process.env.E2E_TARGET ?? (process.env.npm_lifecycle_event === 'test:e2e:dev' ? 'dev' : 'preview')
-const API_URL = process.env.E2E_API_URL ?? (target === 'dev' ? 'http://localhost:8080' : 'http://127.0.0.1:8081')
 
 const unique = () => `${Date.now()}${Math.floor(Math.random() * 1000)}`
 
@@ -84,7 +83,7 @@ test.describe('v0.1.8 — ficha, vínculo e evolução', () => {
     await expect(invite).toHaveCount(0)
     const otherLink = student.locator('.link-card').filter({ hasText: 'Outro Personal' })
     await expect(otherLink.getByRole('switch', { name: /Ver minhas medidas/ })).not.toBeChecked()
-    await expect(otherLink.getByRole('switch', { name: /Registrar e editar medidas/ })).toBeDisabled()
+    await expect(otherLink.getByRole('switch', { name: /Registrar e corrigir medidas/ })).toBeDisabled()
     // O vínculo do personal que criou a conta mantém ver/editar.
     const creatorLink = student.locator('.link-card').filter({ hasText: 'Personal Demo' })
     await expect(creatorLink.getByRole('switch', { name: /Ver minhas medidas/ })).toBeChecked()
@@ -107,9 +106,17 @@ test.describe('v0.1.8 — ficha, vínculo e evolução', () => {
     await expect(other.getByRole('button', { name: 'Registrar medida' })).toHaveCount(0)
 
     // O aluno registra uma medida; o histórico mostra a autoria (personal no registro inicial, "por você" no novo).
-    await student.getByLabel('Peso (kg)').fill('71,5')
+    // v1.1.1: já existe peso de hoje (registrado pelo personal no cadastro) → o app pergunta se é correção ou
+    // outra medição; aqui é uma segunda pesagem legítima.
     await student.getByRole('button', { name: 'Registrar medida' }).click()
-    await expect(student.getByText('Medida registrada.')).toBeVisible()
+    const dialog = student.getByRole('dialog', { name: 'Registrar medida' })
+    await dialog.getByLabel('Peso (kg)').fill('71,5')
+    await dialog.getByRole('button', { name: 'Registrar medida' }).click()
+    const sameDay = student.getByRole('dialog', { name: 'Já existe medida neste dia' })
+    await expect(sameDay).toContainText('70 kg')
+    await sameDay.getByRole('button', { name: 'É outra medição, registrar' }).click()
+    await expect(student.getByText('Nova medição registrada no mesmo dia.')).toBeVisible()
+    await student.getByRole('button', { name: 'Medidas' }).click()
     await expect(student.locator('.measure-list li').first()).toContainText('71,5 kg')
     await expect(student.locator('.measure-list li').first()).toContainText('por você')
     await expect(student.locator('.measure-list')).toContainText('por Personal Demo')

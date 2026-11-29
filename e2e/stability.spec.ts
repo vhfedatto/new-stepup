@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, Page, request as playwrightRequest, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
+import { API_URL } from './support/env'
 
 /**
  * v0.1.10 — regressões dos defeitos corrigidos na auditoria de estabilidade. Cada teste reproduz o cenário
@@ -8,8 +9,6 @@ import { randomUUID } from 'node:crypto'
 const PASSWORD = 'stepup123'
 const PERSONAL = 'personal@stepup.dev'
 const OTHER_PERSONAL = 'outro@stepup.dev'
-const target = process.env.E2E_TARGET ?? (process.env.npm_lifecycle_event === 'test:e2e:dev' ? 'dev' : 'preview')
-const API_URL = process.env.E2E_API_URL ?? (target === 'dev' ? 'http://localhost:8080' : 'http://127.0.0.1:8081')
 
 const unique = () => `${Date.now()}${Math.floor(Math.random() * 1000)}`
 type Ctx = { api: APIRequestContext; headers: Record<string, string> }

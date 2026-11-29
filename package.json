@@ -12,7 +12,9 @@
     "test:e2e:dev": "playwright test",
     "e2e:db": "node scripts/e2e-db.mjs",
     "seed:exercises": "node scripts/seed-exercises.mjs",
-    "demo:students": "node scripts/prepare-demo-students.mjs"
+    "demo:students": "node scripts/prepare-demo-students.mjs",
+    "test:scripts": "node --test \"scripts/test/*.test.mjs\"",
+    "cleanup:test-data": "node scripts/cleanup-test-data.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

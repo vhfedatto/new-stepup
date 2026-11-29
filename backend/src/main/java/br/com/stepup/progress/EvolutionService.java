@@ -154,12 +154,13 @@ public class EvolutionService {
                 .toList();
     }
 
+    /** v1.1.1: só observações válidas (descartadas ficam fora); uma correção altera o ponto, não cria outro. */
     private Measurements measurements(Long userId, Instant from) {
-        Optional<BodyMeasurement> weight = measurements.findFirstByUserIdAndWeightKgIsNotNullOrderByMeasuredAtDescIdDesc(userId);
-        Optional<BodyMeasurement> height = measurements.findFirstByUserIdAndHeightCmIsNotNullOrderByMeasuredAtDescIdDesc(userId);
+        Optional<BodyMeasurement> weight = measurements.findFirstByUserIdAndDiscardedAtIsNullAndWeightKgIsNotNullOrderByMeasuredAtDescIdDesc(userId);
+        Optional<BodyMeasurement> height = measurements.findFirstByUserIdAndDiscardedAtIsNullAndHeightCmIsNotNullOrderByMeasuredAtDescIdDesc(userId);
         List<BodyMeasurement> series = from == null
-                ? measurements.findAllByUserIdOrderByMeasuredAtAscIdAsc(userId)
-                : measurements.findAllByUserIdAndMeasuredAtGreaterThanEqualOrderByMeasuredAtAscIdAsc(userId, from);
+                ? measurements.findAllByUserIdAndDiscardedAtIsNullOrderByMeasuredAtAscIdAsc(userId)
+                : measurements.findAllByUserIdAndDiscardedAtIsNullAndMeasuredAtGreaterThanEqualOrderByMeasuredAtAscIdAsc(userId, from);
         return new Measurements(
                 weight.map(BodyMeasurement::getWeightKg).orElse(null), weight.map(BodyMeasurement::getMeasuredAt).orElse(null),
                 height.map(BodyMeasurement::getHeightCm).orElse(null), height.map(BodyMeasurement::getMeasuredAt).orElse(null),

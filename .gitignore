@@ -4,3 +4,5 @@ node_modules/
 dist/
 .DS_Store
 dist-e2e/
+# v1.1.1: backups e relatórios da limpeza de dados de teste (contêm dados pessoais e hashes de senha)
+.stepup-backups/

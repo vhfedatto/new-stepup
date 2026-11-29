@@ -37,7 +37,7 @@ class SchemaMigrationIntegrationTest {
         List<String> versions = jdbc.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank",
                 String.class);
-        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11");
 
         // Perfil test não carrega db/seed: nenhum usuário de demonstração.
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email LIKE '%@stepup.dev'", Long.class)).isZero();
@@ -54,13 +54,14 @@ class SchemaMigrationIntegrationTest {
         List<Map<String, Object>> cols = jdbc.queryForList("""
                 SELECT table_name, column_name, data_type FROM information_schema.columns
                 WHERE table_schema = 'public' AND column_name IN ('created_at', 'updated_at', 'completed_at',
-                    'started_at', 'responded_at', 'measured_at', 'permissions_updated_at')
+                    'started_at', 'responded_at', 'measured_at', 'permissions_updated_at', 'revised_at', 'discarded_at')
                 """);
         // V1–V7: users.created_at, students.created_at/updated_at, exercises, workouts, workout_sessions.completed_at
         // V9: students.permissions_updated_at, link_requests.created_at/responded_at, student_profiles.updated_at,
         //     body_measurements.measured_at/created_at
         // V10: workout_executions.started_at/completed_at, execution_exercises.completed_at
-        assertThat(cols).hasSize(15);
+        // V11: body_measurements.revised_at/discarded_at, body_measurement_revisions.revised_at
+        assertThat(cols).hasSize(18);
         assertThat(cols).allSatisfy(c -> assertThat(c.get("data_type")).isEqualTo("timestamp with time zone"));
     }
 
@@ -219,6 +220,30 @@ class SchemaMigrationIntegrationTest {
         assertThatThrownBy(() -> jdbc.update("DELETE FROM users WHERE id = ?", personal))
                 .isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> jdbc.update("DELETE FROM users WHERE id = ?", studentUser))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void medidaCorrigida_auditoriaImpedeApagarSemQuerer_eEstadosDeRevisaoSaoConsistentes() {
+        long studentUser = user(unique("m"), "STUDENT");
+        long id = jdbc.queryForObject("INSERT INTO body_measurements (user_id, weight_kg, recorded_by, source, request_id) "
+                + "VALUES (?, 70, ?, 'STUDENT', ?) RETURNING id", Long.class, studentUser, studentUser, UUID.randomUUID());
+        jdbc.update("INSERT INTO body_measurement_revisions (measurement_id, action, previous_weight_kg, new_weight_kg, revised_by, source) "
+                + "VALUES (?, 'CORRECTED', 71, 70, ?, 'STUDENT')", id, studentUser);
+
+        // V11: sem CASCADE — apagar a medida exige apagar a auditoria explicitamente
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM body_measurements WHERE id = ?", id))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        // revisão sem autor, descarte sem autor e contador incoerente são barrados pelo banco
+        assertThatThrownBy(() -> jdbc.update("UPDATE body_measurements SET revised_at = now() WHERE id = ?", id))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("UPDATE body_measurements SET discarded_at = now() WHERE id = ?", id))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO body_measurement_revisions (measurement_id, action, revised_by, source) "
+                + "VALUES (?, 'MERGED', ?, 'STUDENT')", id, studentUser)).isInstanceOf(DataIntegrityViolationException.class);
+        jdbc.update("UPDATE body_measurements SET revised_at = now(), revised_by = ?, revision_count = 1 WHERE id = ?", studentUser, id);
+        // correção não pode deixar a observação sem valor
+        assertThatThrownBy(() -> jdbc.update("UPDATE body_measurements SET weight_kg = NULL WHERE id = ?", id))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 

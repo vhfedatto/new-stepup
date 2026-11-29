@@ -46,6 +46,9 @@ public interface WorkoutRepository extends JpaRepository<Workout, Long> {
     @EntityGraph(attributePaths = {"student", "student.user"})
     List<Workout> findAllByPersonalIdAndStudentIdAndActiveTrueAndStudentActiveTrueOrderByCreatedAtDesc(Long personalId, Long studentId);
 
+    /** v1.1.1 — resumo do perfil do personal: mesma regra da lista de ativos (só de vínculos ativos). */
+    long countByPersonalIdAndActiveTrueAndStudentActiveTrue(Long personalId);
+
     // --- visão do aluno (só treinos ativos)
 
     @EntityGraph(attributePaths = {"student", "student.user"})

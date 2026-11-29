@@ -1,6 +1,7 @@
 package br.com.stepup.profile;
 
 import br.com.stepup.common.security.CurrentUserProvider;
+import br.com.stepup.profile.dto.MeasurementCorrectionRequest;
 import br.com.stepup.profile.dto.MeasurementRequest;
 import br.com.stepup.profile.dto.MeasurementResponse;
 import br.com.stepup.profile.dto.ProfileRequest;
@@ -49,6 +50,18 @@ public class MeProfileController {
     public ResponseEntity<MeasurementResponse> add(@Valid @RequestBody MeasurementRequest request,
                                                    @RequestHeader(IDEMPOTENCY_KEY) UUID requestId) {
         return respond(service.addOwnMeasurement(currentUser.getCurrentUser().id(), request, requestId));
+    }
+
+    /** v1.1.1 — corrige a observação (mesmo id e data); o valor anterior fica na auditoria. */
+    @PutMapping("/measurements/{measurementId}")
+    public MeasurementResponse correct(@PathVariable Long measurementId, @Valid @RequestBody MeasurementCorrectionRequest request) {
+        return service.correctOwnMeasurement(currentUser.getCurrentUser().id(), measurementId, request);
+    }
+
+    /** v1.1.1 — descarta a observação (sai do valor atual e dos gráficos; continua no histórico). Idempotente. */
+    @PostMapping("/measurements/{measurementId}/discard")
+    public MeasurementResponse discard(@PathVariable Long measurementId) {
+        return service.discardOwnMeasurement(currentUser.getCurrentUser().id(), measurementId);
     }
 
     static ResponseEntity<MeasurementResponse> respond(ProfileService.Recorded result) {

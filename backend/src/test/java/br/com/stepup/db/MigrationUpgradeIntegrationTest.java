@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.tuple;
 @IntegrationTest
 class MigrationUpgradeIntegrationTest {
 
-    private static final String LATEST = "10";
+    private static final String LATEST = "11";
 
     @Autowired
     DataSource dataSource;

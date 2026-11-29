@@ -1,6 +1,7 @@
 package br.com.stepup.profile;
 
 import br.com.stepup.common.security.CurrentPersonalProvider;
+import br.com.stepup.profile.dto.MeasurementCorrectionRequest;
 import br.com.stepup.profile.dto.MeasurementRequest;
 import br.com.stepup.profile.dto.MeasurementResponse;
 import br.com.stepup.profile.dto.PersonalProfileResponse;
@@ -49,5 +50,17 @@ public class StudentProfileController {
     public ResponseEntity<MeasurementResponse> add(@PathVariable Long id, @Valid @RequestBody MeasurementRequest request,
                                                    @RequestHeader(IDEMPOTENCY_KEY) UUID requestId) {
         return MeProfileController.respond(service.addMeasurementAsPersonal(currentPersonal.getCurrentPersonalId(), id, request, requestId));
+    }
+
+    /** v1.1.1 — corrigir/descartar exigem a permissão de edição do vínculo (revogada = 403). */
+    @PutMapping("/measurements/{measurementId}")
+    public MeasurementResponse correct(@PathVariable Long id, @PathVariable Long measurementId,
+                                       @Valid @RequestBody MeasurementCorrectionRequest request) {
+        return service.correctMeasurementAsPersonal(currentPersonal.getCurrentPersonalId(), id, measurementId, request);
+    }
+
+    @PostMapping("/measurements/{measurementId}/discard")
+    public MeasurementResponse discard(@PathVariable Long id, @PathVariable Long measurementId) {
+        return service.discardMeasurementAsPersonal(currentPersonal.getCurrentPersonalId(), id, measurementId);
     }
 }

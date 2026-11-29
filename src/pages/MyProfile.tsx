@@ -1,20 +1,29 @@
-import { Bell, Check, UserPlus, UsersThree, X } from '@phosphor-icons/react'
+import { Bell, ChartLineUp, Check, PencilSimple, Plus, UserPlus, UsersThree, X } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import FeedbackBanner, { Feedback } from '../components/FeedbackBanner'
-import { FichaStatus, MeasurementForm, MeasurementHistory, ProfileForm, ProfileSummary } from '../components/profile/ProfileParts'
+import { AccountDetails, AccountDialog } from '../components/profile/AccountParts'
+import { FichaSummary, MeasurementDialog, MeasurementHistory, WeightTrend } from '../components/profile/ProfileParts'
 import SectionHeader from '../components/SectionHeader'
+import Segmented from '../components/Segmented'
 import StateMessage from '../components/StateMessage'
 import StudentAvatar from '../components/StudentAvatar'
+import { Account, getAccount } from '../services/account'
 import { errorMessage } from '../services/api'
 import { acceptLinkRequest, declineLinkRequest, LinkView, listMyLinks, listReceivedRequests, notifyLinksChanged, ReceivedRequest, setLinkPermissions } from '../services/links'
-import { addMyMeasurement, getMyProfile, listMyMeasurements, Measurement, Profile, updateMyProfile } from '../services/profile'
+import { getMyProfile, listMyMeasurements, Measurement, myMeasurementOps, Profile } from '../services/profile'
 import { formatDate, formatDateTime } from '../utils/format'
 
+type Tab = 'measures' | 'personal' | 'links'
+
 /**
- * Perfil do aluno (v0.1.8): ficha física, histórico de medidas, convites de personais e
- * permissões de cada vínculo. O aluno é o titular dos dados: decide quem vê e quem edita.
+ * "Meu perfil" do aluno (v1.1.1). Organizado por frequência de uso:
+ *  - topo: identificação e a ficha resumida (peso, altura, objetivo, última atualização) com "Registrar medida";
+ *  - abas: C. Minhas medidas (histórico, corrigir, evolução) · A. Informações pessoais · D. Profissionais e permissões.
+ * Formulários abrem em diálogo, nunca ficam abertos na página. O aluno é o titular: decide quem vê e quem edita.
  */
 export default function MyProfile() {
+  const [account, setAccount] = useState<Account | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [measurements, setMeasurements] = useState<Measurement[]>([])
   const [requests, setRequests] = useState<ReceivedRequest[]>([])
@@ -24,22 +33,28 @@ export default function MyProfile() {
   const [reloadKey, setReloadKey] = useState(0)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [dialog, setDialog] = useState<'register' | 'account' | null>(null)
+  const [params, setParams] = useSearchParams()
+  const tab = (['measures', 'personal', 'links'].includes(params.get('tab') ?? '') ? params.get('tab') : 'measures') as Tab
+  const changeTab = (value: Tab) => setParams(value === 'measures' ? {} : { tab: value }, { replace: true })
 
   useEffect(() => {
     let active = true
     setLoading(true)
     setError('')
-    Promise.all([getMyProfile(), listMyMeasurements(), listReceivedRequests(), listMyLinks()])
-      .then(([p, m, r, l]) => { if (!active) return; setProfile(p); setMeasurements(m); setRequests(r); setLinks(l) })
+    Promise.all([getAccount(), getMyProfile(), listMyMeasurements(), listReceivedRequests(), listMyLinks()])
+      .then(([a, p, m, r, l]) => { if (!active) return; setAccount(a); setProfile(p); setMeasurements(m); setRequests(r); setLinks(l) })
       .catch(err => { if (active) setError(errorMessage(err, 'Não foi possível carregar seu perfil.')) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [reloadKey])
 
-  const refreshMeasures = useCallback(async () => {
+  /** Depois de registrar/corrigir/descartar: valores atuais e histórico vêm de novo da API. */
+  const refreshMeasures = useCallback(async (message?: string) => {
     const [p, m] = await Promise.all([getMyProfile(), listMyMeasurements()])
     setProfile(p)
     setMeasurements(m)
+    if (message) setFeedback({ text: message })
   }, [])
 
   async function respond(request: ReceivedRequest, accept: boolean) {
@@ -51,6 +66,8 @@ export default function MyProfile() {
         const link = await acceptLinkRequest(request.id)
         setLinks(current => [link, ...current.filter(item => item.id !== link.id)])
         setFeedback({ text: `Pronto: ${request.personal.name ?? 'o personal'} agora acompanha seus treinos. Suas medidas continuam privadas até você liberar abaixo.` })
+        // As permissões do novo vínculo ficam em Profissionais: leva o aluno direto para lá.
+        changeTab('links')
       } else {
         await declineLinkRequest(request.id)
         setFeedback({ text: 'Convite recusado.' })
@@ -81,19 +98,22 @@ export default function MyProfile() {
   }
 
   if (loading && !profile) return <section className="page-section"><StateMessage kind="loading" text="Carregando perfil..." /></section>
-  if (error || !profile) return <section className="page-section"><StateMessage kind="error" text={error || 'Perfil indisponível.'} onRetry={() => setReloadKey(key => key + 1)} /></section>
+  if (error || !profile || !account) return <section className="page-section"><StateMessage kind="error" text={error || 'Perfil indisponível.'} onRetry={() => setReloadKey(key => key + 1)} /></section>
+
+  const sharedWith = links.filter(link => link.canViewMeasurements)
 
   return <section className="page-section profile-page">
-    <header className="profile-hero">
-      <StudentAvatar name={profile.name} />
+    <header className="profile-hero account-hero">
+      <StudentAvatar name={account.name} />
       <div className="profile-hero-copy">
-        <h1>{profile.name}</h1>
-        <small>@{profile.username} · personais encontram você por este @</small>
+        <h1>{account.name}</h1>
+        <small>@{account.username} · Aluno</small>
       </div>
+      <button className="icon-button profile-edit" type="button" onClick={() => setDialog('account')} aria-label="Editar informações pessoais"><PencilSimple size={20} /></button>
     </header>
     <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
-    {requests.length > 0 && <section className="home-section" aria-labelledby="requests-title">
+    {requests.length > 0 && <section className="profile-section" aria-labelledby="requests-title">
       <div className="section-header"><h2 id="requests-title"><Bell size={18} weight="duotone" aria-hidden="true" /> Convites de personais ({requests.length})</h2></div>
       <ul className="request-list">
         {requests.map(request => <li key={request.id} className="request-card">
@@ -113,30 +133,45 @@ export default function MyProfile() {
       </ul>
     </section>}
 
-    <section className="home-section evo-card">
-      <SectionHeader title="Ficha" />
-      <ProfileSummary profile={profile} />
-      <FichaStatus profile={profile} measurements={measurements} ownerId={profile.userId} ownerLabel="por você" />
-      {links.length > 0 && <p className="ficha-access">
-        <span>Acesso às medidas:</span>
-        {links.map(link => <span key={link.id} className={`chip${link.canEditMeasurements ? ' chip-done' : link.canViewMeasurements ? '' : ' chip-muted'}`}>
-          {link.personal.name ?? 'Personal'} · {link.canEditMeasurements ? 'vê e registra' : link.canViewMeasurements ? 'só vê' : 'sem acesso'}
-        </span>)}
-        <a className="section-link" href="#links-title">Alterar</a>
-      </p>}
-      <ProfileForm idPrefix="me" profile={profile} onSave={async data => { setProfile(await updateMyProfile(data)) }} />
+    {/* B. Minha ficha */}
+    <section className="profile-section" aria-labelledby="ficha-title">
+      <div className="section-header"><h2 id="ficha-title">Minha ficha</h2></div>
+      <FichaSummary profile={profile}
+        footer={<p className="ficha-access">
+          {links.length === 0 ? 'Suas medidas são privadas.' : sharedWith.length === 0 ? 'Nenhum personal vê suas medidas.' : `Visível para ${sharedWith.map(link => link.personal.name ?? 'personal').join(', ')}.`}
+          <button className="section-link" type="button" onClick={() => changeTab('links')}>{links.length > 0 ? 'Gerenciar acesso' : 'Profissionais'}</button>
+        </p>}
+        actions={<>
+          <button className="button" type="button" onClick={() => setDialog('register')}><Plus size={18} weight="bold" />Registrar medida</button>
+          <button className="button secondary" type="button" onClick={() => setDialog('account')}><PencilSimple size={18} />Editar objetivo</button>
+        </>} />
     </section>
 
-    <section className="home-section evo-card">
-      <SectionHeader title="Medidas" />
-      <MeasurementForm idPrefix="me-measure" onSubmit={async (data, key) => { await addMyMeasurement(data, key); await refreshMeasures() }} />
-      <MeasurementHistory items={measurements} ownerId={profile.userId} ownerLabel="por você" />
-    </section>
+    <div className="detail-tabs"><Segmented label="Seções do perfil" value={tab} onChange={changeTab} options={[
+      { value: 'measures', label: 'Medidas' },
+      { value: 'personal', label: 'Dados pessoais' },
+      { value: 'links', label: 'Profissionais', count: links.length || undefined },
+    ]} /></div>
 
-    <section className="home-section evo-card" aria-labelledby="links-title">
-      <div className="section-header"><h2 id="links-title">Personais e permissões</h2></div>
+    {/* C. Minhas medidas */}
+    {tab === 'measures' && <section className="profile-section">
+      <SectionHeader title="Minhas medidas" action={<button className="section-link" type="button" onClick={() => setDialog('register')}>Registrar</button>} />
+      <WeightTrend items={measurements} footer={<Link className="section-link" to="/my-evolution"><ChartLineUp size={15} weight="bold" aria-hidden="true" />Ver evolução completa</Link>} />
+      <MeasurementHistory items={measurements} ownerId={profile.userId} ownerLabel="por você" ops={myMeasurementOps} onChanged={refreshMeasures} />
+      <p className="field-hint">Digitou errado? Use <b>Corrigir</b> no registro: o valor é atualizado sem criar outro ponto no gráfico, e o valor anterior fica no histórico de alterações.</p>
+    </section>}
+
+    {/* A. Informações pessoais */}
+    {tab === 'personal' && <section className="profile-section">
+      <SectionHeader title="Informações pessoais" action={<button className="section-link" type="button" onClick={() => setDialog('account')}>Editar</button>} />
+      <AccountDetails account={account} profile={profile} />
+    </section>}
+
+    {/* D. Profissionais e permissões */}
+    {tab === 'links' && <section className="profile-section" aria-labelledby="links-title">
+      <div className="section-header"><h2 id="links-title">Profissionais e permissões</h2></div>
       {links.length === 0
-        ? <div className="side-empty"><UsersThree size={22} weight="duotone" aria-hidden="true" /><p>Nenhum personal vinculado. Quando um personal enviar um convite para @{profile.username}, ele aparece aqui.</p></div>
+        ? <div className="side-empty"><UsersThree size={22} weight="duotone" aria-hidden="true" /><p>Nenhum personal vinculado. Quando um personal enviar um convite para @{account.username}, ele aparece no topo desta página.</p></div>
         : <ul className="link-list">
             {links.map(link => {
               const name = link.personal.name ?? 'Personal'
@@ -158,7 +193,7 @@ export default function MyProfile() {
                     <input type="checkbox" role="switch" checked={link.canEditMeasurements} disabled={busy !== null || !link.canViewMeasurements}
                       onChange={event => changePermission(link, link.canViewMeasurements, event.target.checked)} />
                     <span className="switch-track" aria-hidden="true" />
-                    <span>Registrar e editar medidas<small>{link.canViewMeasurements ? 'Cada registro dele aparece no histórico com o nome dele.' : 'Libere a visualização primeiro.'}</small></span>
+                    <span>Registrar e corrigir medidas<small>{link.canViewMeasurements ? 'Cada registro ou correção dele aparece no histórico com o nome dele.' : 'Libere a visualização primeiro.'}</small></span>
                   </label>
                 </div>
                 {link.permissionsUpdatedAt && <small className="field-hint">Permissões alteradas em {formatDateTime(link.permissionsUpdatedAt)}{link.permissionsUpdatedByName ? ` por ${link.permissionsUpdatedByName}` : ''}.</small>}
@@ -166,6 +201,10 @@ export default function MyProfile() {
             })}
           </ul>}
       <p className="field-hint link-hint"><UserPlus size={14} weight="bold" aria-hidden="true" /> Treinos e conclusões são sempre visíveis para os personais vinculados; as medidas, só com a sua permissão.</p>
-    </section>
+    </section>}
+
+    {dialog === 'register' && <MeasurementDialog initial={{ kind: 'register' }} ops={myMeasurementOps} onClose={() => setDialog(null)} onDone={message => refreshMeasures(message)} />}
+    {dialog === 'account' && <AccountDialog account={account} profile={profile} onClose={() => setDialog(null)}
+      onSaved={(nextAccount, nextProfile) => { setAccount(nextAccount); if (nextProfile) setProfile(nextProfile); setFeedback({ text: 'Dados atualizados.' }) }} />}
   </section>
 }

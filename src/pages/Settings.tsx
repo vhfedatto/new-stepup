@@ -5,7 +5,10 @@ import BrandMark from '../components/BrandMark'
 import { getMotion, getTheme, MotionPreference, setMotion, setTheme, THEMES, ThemeId } from '../services/preferences'
 import { getSession, homePathFor } from '../services/session'
 
-/** Ajustes do aparelho: tema e movimento. Salvos só neste navegador. */
+/**
+ * Configurações do aparelho: tema e movimento. Salvos só neste navegador.
+ * v1.1.1: dados pessoais e ficha física ficam em "Meu perfil", nunca aqui.
+ */
 export default function Settings() {
   const [theme, setThemeState] = useState<ThemeId>(getTheme())
   const [motion, setMotionState] = useState<MotionPreference>(getMotion())
@@ -23,7 +26,7 @@ export default function Settings() {
 
   return <section className="page-section settings-page">
     <BackLink to={role ? homePathFor(role) : '/login'} label="Início" />
-    <header className="settings-header"><h1>Ajustes</h1></header>
+    <header className="settings-header"><h1>Configurações</h1></header>
 
     <fieldset className="settings-group">
       <legend>Tema</legend>

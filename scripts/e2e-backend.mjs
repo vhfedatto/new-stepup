@@ -52,7 +52,7 @@ const env = {
   DB_URL: `jdbc:postgresql://localhost:5432/${E2E_DB}`,
   DB_USERNAME: dbUser,
   SPRING_PROFILES_ACTIVE: 'dev',
-  CORS_ALLOWED_ORIGINS: 'http://127.0.0.1:4173,http://localhost:4173',
+  CORS_ALLOWED_ORIGINS: 'http://127.0.0.1:4173,http://localhost:4173,http://127.0.0.1:5174', // v1.1.1: 5174 = alvo dev dos E2E
   JWT_SECRET: process.env.JWT_SECRET || randomBytes(48).toString('base64'),
 }
 

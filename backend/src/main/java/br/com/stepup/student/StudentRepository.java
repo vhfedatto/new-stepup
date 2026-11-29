@@ -33,6 +33,9 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
 
     long countByUserIdAndActiveTrueAndIdNot(Long userId, Long id);
 
+    /** v1.1.1 — resumo do perfil do personal: alunos com vínculo ativo. */
+    long countByPersonalIdAndActiveTrue(Long personalId);
+
     /**
      * Vínculo do personal travado para a transação: escrita do personal na ficha e mudança de permissão
      * pelo aluno passam por este lock, então uma revogação não cruza com uma escrita em andamento.

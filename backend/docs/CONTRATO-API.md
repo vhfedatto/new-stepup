@@ -212,6 +212,17 @@ Treino arquivado/de outro aluno → 404. Toda escrita trava a linha do treino (m
 | PUT | `/me/links/{id}/permissions` | `{canViewMeasurements, canEditMeasurements}` (editar exige ver) |
 | GET | `/me/evolution?range=&tz=` | dashboard do próprio aluno (todos os vínculos) |
 
+### Conta e correção de medidas (v1.1.1)
+| Método | Rota | Quem | Resposta |
+|---|---|---|---|
+| GET | `/account` | qualquer papel | `{id, name, email, username, role, createdAt, summary}`; `summary = {activeStudents, activeWorkouts}` só para PERSONAL (null para aluno) |
+| PUT | `/account` | qualquer papel | `{name, username}` da PRÓPRIA conta (id vem do token). 400 username inválido/reservado, 409 em uso. E-mail e papel não mudam por aqui |
+| POST | `/me/measurements` · `/students/{id}/measurements` | — | campos novos opcionais: `allowSameDay` (bool) e `timeZone` (IANA, padrão America/Sao_Paulo). Sem `allowSameDay`, se já houver observação VÁLIDA do mesmo tipo no mesmo dia: **409** `{..., code: "SAME_DAY_MEASUREMENT", existing: [medidas]}`. Reenvio com a mesma `Idempotency-Key` continua devolvendo a original (200) |
+| PUT | `/me/measurements/{mid}` · `/students/{id}/measurements/{mid}` | titular · personal com permissão de edição | `{weightKg, heightCm}` substitui os valores (mesmo id e `measuredAt`); valor anterior em `revisions`. Mesmos valores = nada muda. 409 se descartada; 403 sem permissão; 404 medida de outro titular |
+| POST | `/me/measurements/{mid}/discard` · `/students/{id}/measurements/{mid}/discard` | idem | marca como descartada (fica no histórico, sai do valor atual, dos gráficos e da regra de mesmo dia). Idempotente |
+
+`MeasurementResponse` ganhou (compatível): `revisedAt, revisedByName, revisionCount, discarded, discardedAt, discardedByName, revisions[{action, previousWeightKg, previousHeightCm, newWeightKg, newHeightCm, source, revisedById, revisedByName, revisedAt}]`. Valor atual (`/me/profile`, `/students/{id}/profile`) e `measurements` da evolução usam só observações válidas.
+
 ## Contrato de conclusão sem duplicação (STEP-20 deve seguir)
 
 ```http

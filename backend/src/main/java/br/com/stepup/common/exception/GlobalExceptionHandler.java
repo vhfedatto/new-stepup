@@ -1,5 +1,6 @@
 package br.com.stepup.common.exception;
 
+import br.com.stepup.profile.SameDayMeasurementException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -66,6 +67,24 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<ApiError> handleConflict(ConflictException ex, HttpServletRequest req) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), req);
+    }
+
+    /**
+     * v1.1.1 — 409 de medida no mesmo dia: mesmo formato do ApiError + {@code code} e as observações existentes
+     * (o cliente oferece "corrigir a existente" ou "registrar nova medição").
+     */
+    @ExceptionHandler(SameDayMeasurementException.class)
+    public ResponseEntity<Map<String, Object>> handleSameDay(SameDayMeasurementException ex, HttpServletRequest req) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("timestamp", Instant.now());
+        body.put("status", 409);
+        body.put("error", "Conflict");
+        body.put("message", ex.getMessage());
+        body.put("path", req.getRequestURI());
+        body.put("fieldErrors", Map.of());
+        body.put("code", SameDayMeasurementException.CODE);
+        body.put("existing", ex.getExisting());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
     }
 
     /** Rede de segurança: duas requisições simultâneas com o mesmo email batem na UNIQUE do banco. */

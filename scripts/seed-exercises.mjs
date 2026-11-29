@@ -16,6 +16,7 @@
  *   npm run seed:exercises -- --api http://localhost:8080 --apply    # grava
  */
 import { readFile } from 'node:fs/promises'
+import { planImport } from './lib/exercise-import.mjs'
 
 const args = process.argv.slice(2)
 const flag = name => args.includes(name)
@@ -41,9 +42,9 @@ try { host = new URL(apiUrl).hostname } catch { fail(`URL inválida: ${apiUrl}`)
 if (!['localhost', '127.0.0.1', '::1'].includes(host) && !allowRemote) {
   fail(`Recusado: ${host} não é local. Para outro ambiente, confirme conscientemente com --allow-remote.`)
 }
+// v1.1.1: a biblioteca da demonstração fica na API 8080; a 8081 é a API isolada dos E2E (banco stepup_e2e).
+if (new URL(apiUrl).port === '8081' && !flag('--allow-e2e')) fail('Recusado: a porta 8081 é a API isolada dos E2E (banco stepup_e2e). Use --allow-e2e se for intencional.')
 if (!email || !password) fail('Defina STEPUP_SEED_EMAIL e STEPUP_SEED_PASSWORD (conta PERSONAL dona da biblioteca).')
-
-const slugify = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 async function request(path, { method = 'GET', body, token } = {}) {
   const response = await fetch(`${apiUrl}${path}`, {
@@ -71,26 +72,18 @@ const token = session.token
 
 const existing = await request('/exercises', { token })
 if (!Array.isArray(existing)) fail('Resposta inesperada de GET /exercises.')
-const existingSlugs = new Set(existing.map(exercise => slugify(exercise.name)))
-
-let created = 0
-let skipped = 0
-for (const entry of catalog.exercises) {
-  const keys = [entry.slug, slugify(entry.name), ...entry.aliases.map(slugify)]
-  const match = keys.find(key => existingSlugs.has(key))
-  if (match) {
-    skipped++
-    console.log(`  = já existe   ${entry.name}${match !== slugify(entry.name) ? ` (como "${existing.find(e => slugify(e.name) === match)?.name}")` : ''}`)
-    continue
-  }
-  // Somente os campos aceitos pelo contrato (ExerciseRequest): name, muscleGroup, description.
-  const body = { name: entry.name, muscleGroup: entry.muscleGroup, description: entry.description }
-  if (apply) {
-    await request('/exercises', { method: 'POST', body, token })
-    existingSlugs.add(slugify(entry.name))
-  }
-  created++
-  console.log(`  + ${apply ? 'criado     ' : 'a criar    '} ${entry.name} · ${entry.muscleGroup}`)
+// Plano idempotente (scripts/lib/exercise-import.mjs): nome normalizado + aliases; nada existente é alterado.
+const plan = planImport(catalog.exercises, existing)
+for (const { entry, as } of plan.existing) {
+  console.log(`  = já existe   ${entry.name}${as !== entry.name ? ` (como "${as}")` : ''}`)
 }
+let created = 0
+for (const body of plan.create) {
+  // Somente os campos aceitos pelo contrato (ExerciseRequest): name, muscleGroup, description.
+  if (apply) await request('/exercises', { method: 'POST', body, token })
+  created++
+  console.log(`  + ${apply ? 'criado     ' : 'a criar    '} ${body.name} · ${body.muscleGroup}`)
+}
+const skipped = plan.existing.length
 
 console.log(`\nResumo: ${created} ${apply ? 'criados' : 'a criar'}, ${skipped} já existentes, ${catalog.exercises.length} no catálogo.`)
