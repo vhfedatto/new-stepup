@@ -22,7 +22,10 @@
     "demo:status": "node scripts/demo-data.mjs status",
     "demo:backup": "node scripts/demo-data.mjs backup",
     "demo:seed": "node scripts/demo-data.mjs seed",
-    "demo:verify": "node scripts/demo-data.mjs verify"
+    "demo:verify": "node scripts/demo-data.mjs verify",
+    "demo:local": "node scripts/demo-data.mjs seed --local",
+    "demo:local:status": "node scripts/demo-data.mjs status --local",
+    "demo:local:verify": "node scripts/demo-data.mjs verify --local"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
@@ -35,6 +38,7 @@
     "@types/react": "^19.1.13",
     "@types/react-dom": "^19.1.9",
     "@vitejs/plugin-react": "^5.0.4",
+    "pg": "^8.23.1",
     "typescript": "~5.8.3",
     "vite": "^7.1.7"
   }

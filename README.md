@@ -25,6 +25,34 @@ Abra **http://localhost:3000**. Depois disso, os três serviços (`db`, `backend
 - **O banco fica no volume `backend_stepup-pgdata`.** Ele sobrevive a `down`, `restart` e rebuild. **Não use `docker compose down -v`**: isso apaga o volume.
 - **Contas de demonstração** (profile `dev`): `personal@stepup.dev`, `aluno@stepup.dev`, senha `stepup123`. Os alunos fictícios da demo usam a mesma senha. Também é possível criar uma conta nova em **Criar conta**.
 - **Dados da demonstração:** `npm run demo:seed` (idempotente), `npm run demo:verify` e `npm run demo:backup`.
+
+## Popular a demonstração sem Docker (PostgreSQL local)
+
+Pré-requisitos: PostgreSQL local com o banco `stepup`, `backend/.env` configurado (copie de `backend/.env.example`) e o backend iniciado **uma vez** com `SPRING_PROFILES_ACTIVE=dev`, para o Flyway criar o schema e as contas seed. Depois, em macOS, Linux ou Windows:
+
+```bash
+npm install
+npm run demo:local          # popula (idempotente: rodar de novo não duplica nada)
+npm run demo:local:verify   # confere contagens e ausência de dados de teste
+```
+
+O script conecta direto pelo `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` do `backend/.env` (variáveis de ambiente têm prioridade), sem Docker e sem `psql`. Ele **só grava** num host local (`localhost`, `127.0.0.1` ou `::1`) e no banco `stepup`, exige as contas seed do profile `dev` e recusa o banco se existir qualquer conta fora dos domínios de dev/demo (`@stepup.dev` e `@demo.stepup.dev`). Ele não apaga nem altera dados existentes: só insere o que falta. O seed cria:
+
+- os 69 exercícios do catálogo (`src/data/exercise-catalog.json`) na biblioteca do Personal Demo;
+- 10 alunos fictícios `@demo.stepup.dev`, além do aluno seed;
+- treinos ativos, pendentes, arquivados e em andamento;
+- 8 semanas de conclusões, execuções detalhadas e medidas;
+- anamneses concluídas, atualizadas e em rascunho;
+- vínculos com a nutricionista, com permissões variadas e um convite pendente para `aluno@stepup.dev`.
+
+Os horários usam o fuso `America/Sao_Paulo` (altere com `STEPUP_DEMO_TZ`). Os dados estão em `scripts/lib/demo-dataset.mjs`.
+
+| Perfil | E-mail | Senha |
+|---|---|---|
+| Personal | `personal@stepup.dev` | `stepup123` |
+| Segundo personal (isolamento) | `outro@stepup.dev` | `stepup123` |
+| Aluno | `aluno@stepup.dev` (ou qualquer `nome.sobrenome@demo.stepup.dev`) | `stepup123` |
+| Nutricionista | `nutri@stepup.dev` | `stepup123` |
 - Os testes E2E usam um banco separado (`stepup_e2e`, API 8081) e recusam as portas da demonstração (3000, 5173 e 8080).
 
 Detalhes, variáveis e recuperação do banco: `documentacao-steps/v1.1.2_database_auth_docker.md`. A API e os testes do backend estão em [backend/README.md](backend/README.md).
