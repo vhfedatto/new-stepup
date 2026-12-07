@@ -16,6 +16,8 @@ type Props = {
 }
 
 const groupKey = (exercise: Exercise) => exercise.muscleGroup?.trim().toLowerCase() ?? ''
+/** v0.1.2: equipamento vem da API (catálogo global / exercício próprio) ou, nos antigos, do catálogo local. */
+const equipmentOf = (exercise: Exercise) => exercise.equipment ?? catalogFor(exercise)?.equipment ?? ''
 
 /**
  * Seleção visual de exercícios para o Workout Builder: busca + grupo muscular combinados, grade com
@@ -36,6 +38,7 @@ export default function ExercisePicker({ exercises: library, inWorkout, onConfir
   const opener = useRef(document.activeElement as HTMLElement | null)
   const [query, setQuery] = useState('')
   const [group, setGroup] = useState('')
+  const [equipment, setEquipment] = useState('')
   const [selected, setSelected] = useState<number[]>([])
 
   useLayoutEffect(() => {
@@ -56,7 +59,10 @@ export default function ExercisePicker({ exercises: library, inWorkout, onConfir
     return [...counts.entries()].sort((a, b) => rank(a[1].label) - rank(b[1].label) || a[1].label.localeCompare(b[1].label, 'pt-BR'))
   }, [exercises])
 
-  const visible = exercises.filter(exercise => matches(query, exercise.name, exercise.muscleGroup) && (!group || groupKey(exercise) === group))
+  const equipments = useMemo(() => [...new Set(exercises.map(equipmentOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [exercises])
+
+  const visible = exercises.filter(exercise => matches(query, exercise.name, exercise.muscleGroup, equipmentOf(exercise))
+    && (!group || groupKey(exercise) === group) && (!equipment || equipmentOf(exercise) === equipment))
 
   function toggle(id: number) {
     setSelected(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id])
@@ -99,11 +105,15 @@ export default function ExercisePicker({ exercises: library, inWorkout, onConfir
             </button>
           })}
         </div>
+        {equipments.length > 1 && <div className="filter-chips" role="group" aria-label="Filtrar por equipamento">
+          <button type="button" className={`filter-chip${equipment === '' ? ' active' : ''}`} aria-pressed={equipment === ''} onClick={() => setEquipment('')}>Qualquer equipamento</button>
+          {equipments.map(item => <button key={item} type="button" className={`filter-chip${equipment === item ? ' active' : ''}`} aria-pressed={equipment === item} onClick={() => setEquipment(current => current === item ? '' : item)}>{item}</button>)}
+        </div>}
       </div>
 
       <div className="picker-scroll">
         {visible.length === 0
-          ? <div className="side-empty"><MagnifyingGlass size={22} weight="duotone" aria-hidden="true" /><p>Nenhum exercício encontrado{query ? ` para “${query}”` : ' neste grupo'}.</p></div>
+          ? <div className="side-empty"><MagnifyingGlass size={22} weight="duotone" aria-hidden="true" /><p>Nenhum exercício encontrado{query ? ` para “${query}”` : ' com estes filtros'}.</p></div>
           : <div className="picker-grid">
               {visible.map(exercise => {
                 const order = selected.indexOf(exercise.id)
@@ -117,11 +127,11 @@ export default function ExercisePicker({ exercises: library, inWorkout, onConfir
                   aria-pressed={isSelected}
                   onClick={() => toggle(exercise.id)}
                 >
-                  <ExerciseArt muscleGroup={exercise.muscleGroup} equipment={catalogFor(exercise)?.equipment} seed={exercise.name} />
+                  <ExerciseArt muscleGroup={exercise.muscleGroup} equipment={equipmentOf(exercise) || undefined} seed={exercise.name} />
                   <span className="picker-check" aria-hidden="true">{isSelected ? <><Check size={14} weight="bold" /><b>{order + 1}</b></> : null}</span>
                   <span className="picker-tile-copy">
                     <strong>{exercise.name}</strong>
-                    <small>{exercise.muscleGroup ?? 'Sem grupo muscular'}</small>
+                    <small>{exercise.muscleGroup ?? 'Sem grupo muscular'}{exercise.source === 'CUSTOM' ? ' · meu' : ''}</small>
                   </span>
                   {times > 0 && <span className="picker-in-workout">{isSelected ? 'adicionar de novo' : times === 1 ? 'no treino' : `no treino ${times}x`}</span>}
                 </button>

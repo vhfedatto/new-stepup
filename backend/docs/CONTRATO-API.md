@@ -311,3 +311,72 @@ Novo papel `NUTRITIONIST` (mesmo `POST /auth/login`; `user.role` passa a ter tr�
 | `POST /nutrition/clients/{id}/end` | Encerra o acompanhamento (204) |
 
 O nutricionista recebe **403** em `/students/**`, `/workouts/**`, `/exercises/**`, `/link-requests/**` e `/me/**`. Um id de vínculo de outra pessoa → **404**.
+
+## v1.2.0 / v0.1.2 — Treino independente
+
+O aluno é o **titular** dos próprios treinos e do histórico; funciona sem nenhum vínculo. Regras, migration e
+testes em `documentacao-steps/v1.2.0/v0.1.2_independent_training.md`. Tudo abaixo é compatível com os clientes
+anteriores (campos novos opcionais; rotas antigas mantidas).
+
+### Treinos e exercícios do aluno (`/me/**`, STUDENT)
+
+| Método e rota | Uso |
+|---|---|
+| `GET /me/workouts?status=` | `active` (padrão: próprios + prescritos de vínculos ativos), `archived` (próprios arquivados), `former` (prescritos de vínculos encerrados) |
+| `POST /me/workouts` | 201. `{name, description?, exercises:[{exerciseId, sets, repetitions, restSeconds?, load?, loadUnit?: "KG"\|"LB", notes?}]}`. Exercício precisa ser do catálogo ou do próprio aluno (senão **404**) |
+| `PUT /me/workouts/{id}` | mesmo corpo; só treino independente do titular (prescrito → 403). Não altera execuções já feitas |
+| `POST /me/workouts/{id}/duplicate` | 201, `{name?}`. Qualquer treino visível (inclusive de vínculo encerrado) vira treino **independente** |
+| `POST /me/workouts/{id}/archive` · `/restore` | 200, idempotentes; só próprios |
+| `DELETE /me/workouts/{id}` | 204 só sem nenhuma execução/conclusão; senão **409** (arquive) |
+| `GET /me/exercises` | catálogo global (`source: "CATALOG"`) + próprios ativos (`"CUSTOM"`), com `equipment` |
+| `POST /me/exercises` · `PUT /me/exercises/{id}` · `DELETE /me/exercises/{id}` | criar (201), renomear/editar, arquivar (204). O id nunca muda |
+
+`WorkoutSummary`/`WorkoutDetail` ganharam: `origin` (`INDEPENDENT`\|`PRESCRIBED`), `authorName`,
+`description`, `copiedFromWorkoutId`, `updatedAt` e, no detalhe do aluno, `access: {editable, executable, linkActive}`
+(o resumo traz `linkActive`); itens ganharam `load`, `loadUnit`, `notes`, `equipment`, `source`, `exerciseActive`. `studentId`/`studentName` são `null` em treino independente.
+
+### Execução por série
+
+| Método e rota | Uso |
+|---|---|
+| `PUT /me/workouts/{id}/execution/exercises/{p}/sets/{n}` | salva/substitui a série `n` (1..50, sem buracos): `{reps, loadType?: "WEIGHT"\|"NONE", load?, unit?: "kg"\|"lb", rpe?, rir?}`. Com `load` sem `loadType` = `WEIGHT`; sem nada = carga **não informada** |
+| `DELETE …/exercises/{p}/sets/{n}` | remove a última série salva (as anteriores não se renumeram) |
+| `POST …/exercises/{p}/complete` | `{note?}` conclui o exercício com as séries salvas (**409** sem nenhuma) |
+| `POST …/exercises/{p}/skip` | marca como pulado; `DELETE …/exercises/{p}` desfaz (volta a pendente) |
+| `POST /me/workouts/{id}/execution/cancel` | descarta a sessão em andamento (fica registrada como cancelada; não conta como treino) |
+| `PUT …/exercises/{p}` `{reps:[…], sets?:[…], note?}` | contrato antigo mantido; com `sets` registra cargas de uma vez |
+
+Validação: reps 1–500; carga > 0, até 4 dígitos e 2 casas; `rpe` 1–10 em passos de 0,5; `rir` 0–10; erros por
+campo em `fieldErrors` (`sets[i].load` etc.). Finalizar exige todos os exercícios feitos **ou pulados** e ao menos
+um feito (409 caso contrário). A execução ganhou `workoutName`, `origin`, `cancelledAt`, `updatedAt`, `skippedCount`, `snapshotBackfilled` e,
+por exercício, `skipped`, `equipment`, carga/observação prescritas e `sets:[{setNumber, plannedReps, reps, loadType, load, unit, loadKg, rpe, rir}]`.
+
+### Histórico, correções e exportação
+
+| Método e rota | Uso |
+|---|---|
+| `GET /me/history?from=&to=&exerciseId=&workoutId=&origin=&page=&size=&tz=` | página `{items, page, size, totalItems, totalPages, scope, filters:{exercises, workouts}}`; item com `detailed`, totais e `volumeKg` (null sem carga informada) |
+| `GET /me/executions/{id}` | detalhe pelo **snapshot**: `{execution, totals, corrections[], authorName, otherProfessional}` |
+| `POST /me/executions/{id}/corrections` | `{position, setNumber?, set?, note?, reason}`: corrige série ou observação de execução concluída; grava antes/depois/motivo/autor/data. 400 sem motivo |
+| `POST /me/export` | `{password}` → JSON `stepup-export` v1 (anexo, `no-store`). Senha errada → **400** `fieldErrors.password` |
+
+### Vínculos e permissões
+
+- `PUT /me/links/{id}/permissions` aceita, opcionalmente, `training: {independentWorkouts, history, metrics}`
+  (completo quando enviado) e `anamnesisHistory`. Ausentes = inalterados. `LinkView` ganhou `training` e `anamnesisHistory`.
+- `POST /me/links/{id}/end` → 204: encerra o vínculo de treino pelo aluno (acesso revogado na hora, permissões zeradas,
+  dados preservados). Um novo convite aceito começa sem nenhuma permissão.
+- Vínculos existentes e novos começam com todas as permissões novas **desligadas**.
+
+### Personal (conforme o que o aluno liberou)
+
+| Método e rota | Uso |
+|---|---|
+| `GET /students/{id}/history` (mesmos filtros) · `GET /students/{id}/executions/{eid}` | sem `history`: só sessões dos treinos que ele prescreveu (`scope: "OWN_PRESCRIPTIONS"`); com: todas (`"ALL_SHARED"`) |
+| `GET /students/{id}/independent-workouts` · `/{wid}` | `{shared:false}` sem permissão; com ela, treinos próprios do aluno **só leitura** |
+| `GET /students/{id}/evolution` | ganhou `trainingScope`; métricas de todos os treinos só com `metrics` |
+| `GET /students/{id}/anamnesis/revisions` | `{shared, revisions}` — versões anteriores filtradas pelos escopos, só com `anamnesisHistory` |
+
+O personal nunca edita treino independente (as rotas `/workouts/**` dele filtram por `personal_id`: 404).
+`GET /me/evolution` ganhou `trainingScope`, `summary.{trainingDays,totalSets,totalReps,weightedSets,volumeKg}`,
+volume semanal/mensal e `maxLoad` por exercício (carga desconhecida nunca entra como zero).

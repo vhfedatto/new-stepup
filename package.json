@@ -19,10 +19,15 @@
     "docker:status": "node scripts/docker.mjs status",
     "docker:down": "node scripts/docker.mjs down",
     "docker:logs": "docker compose logs -f",
+    "docker:smoke": "node scripts/docker-smoke.mjs",
     "demo:status": "node scripts/demo-data.mjs status",
     "demo:backup": "node scripts/demo-data.mjs backup",
     "demo:seed": "node scripts/demo-data.mjs seed",
-    "demo:verify": "node scripts/demo-data.mjs verify"
+    "demo:verify": "node scripts/demo-data.mjs verify",
+    "backup": "node scripts/backup.mjs backup",
+    "backup:list": "node scripts/backup.mjs list",
+    "backup:verify": "node scripts/backup.mjs verify",
+    "backup:restore": "node scripts/backup.mjs restore"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

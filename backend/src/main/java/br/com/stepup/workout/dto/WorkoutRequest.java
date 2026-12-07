@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /**
- * Corpo de POST /workouts. A ordem do array define a posição (1, 2, 3...).
+ * Corpo de POST /workouts (personal). A ordem do array define a posição (1, 2, 3...).
  * studentId e exerciseId são conferidos contra o personal logado antes de salvar.
  */
 public record WorkoutRequest(
@@ -23,6 +23,12 @@ public record WorkoutRequest(
 
         @NotEmpty(message = "Informe pelo menos um exercício")
         @Size(max = 50, message = "Treino pode ter no máximo 50 exercícios")
-        List<@NotNull(message = "Item do treino não pode ser nulo") @Valid WorkoutExerciseRequest> exercises
+        List<@NotNull(message = "Item do treino não pode ser nulo") @Valid WorkoutExerciseRequest> exercises,
+
+        @Size(max = 1000, message = "Descrição deve ter no máximo 1000 caracteres")
+        String description
 ) {
+    public WorkoutRequest(Long studentId, String name, List<WorkoutExerciseRequest> exercises) {
+        this(studentId, name, exercises, null);
+    }
 }

@@ -1,5 +1,7 @@
 package br.com.stepup.link;
 
+import br.com.stepup.audit.AuditAction;
+import br.com.stepup.audit.TrainingAudit;
 import br.com.stepup.common.exception.ConflictException;
 import br.com.stepup.common.exception.NotFoundException;
 import br.com.stepup.link.LinkDtos.*;
@@ -41,11 +43,13 @@ public class LinkService {
     private final LinkRequestRepository requests;
     private final StudentRepository links;
     private final UserRepository users;
+    private final TrainingAudit audit;
 
-    public LinkService(LinkRequestRepository requests, StudentRepository links, UserRepository users) {
+    public LinkService(LinkRequestRepository requests, StudentRepository links, UserRepository users, TrainingAudit audit) {
         this.requests = requests;
         this.links = links;
         this.users = users;
+        this.audit = audit;
     }
 
     // ---------------------------------------------------------------- personal
@@ -121,10 +125,47 @@ public class LinkService {
     /** Só o titular. Trava o vínculo: uma escrita do personal em andamento termina antes da revogação valer. */
     public LinkView setPermissions(Long userId, Long linkId, PermissionsRequest req) {
         Student link = links.lockOfUser(linkId, userId).orElseThrow(() -> new NotFoundException("Vínculo", linkId));
+        Map<String, Boolean> before = flags(link);
         link.setPermissions(req.canViewMeasurements(), req.canEditMeasurements(), userId);
         if (req.anamnesis() != null) link.setAnamnesisScopes(req.anamnesis().toScopes(), userId);
+        if (req.training() != null) link.setTrainingScopes(req.training().toScopes(), userId);
+        if (req.anamnesisHistory() != null) link.setAnamnesisHistory(req.anamnesisHistory(), userId);
         links.flush();
+        // v0.1.2: concessões e revogações ficam na trilha (só os nomes das permissões e o novo valor).
+        Map<String, Boolean> changed = new java.util.TreeMap<>();
+        flags(link).forEach((key, value) -> { if (!value.equals(before.get(key))) changed.put(key, value); });
+        if (!changed.isEmpty()) {
+            audit.record(userId, userId, AuditAction.PERMISSIONS_CHANGED, TrainingAudit.Ref.link(link.getId()),
+                    Map.of("kind", "TRAINING", "changed", changed));
+        }
         return view(link, users.findById(link.getPersonalId()).orElse(null));
+    }
+
+    /**
+     * v0.1.2 — o aluno encerra o vínculo de treino. Permissões revogadas na hora; a conta do aluno continua ativa
+     * (é dele); treinos prescritos, execuções e autoria ficam intactos. Um novo convite aceito reativa o vínculo
+     * SEM nenhuma permissão.
+     */
+    public void end(Long userId, Long linkId) {
+        Student link = links.lockOfUser(linkId, userId).orElseThrow(() -> new NotFoundException("Vínculo", linkId));
+        link.end(userId, false);
+        links.flush();
+        audit.record(userId, userId, AuditAction.LINK_ENDED, TrainingAudit.Ref.link(link.getId()),
+                Map.of("kind", "TRAINING", "endedBy", "STUDENT"));
+    }
+
+    private static Map<String, Boolean> flags(Student link) {
+        Map<String, Boolean> map = new java.util.TreeMap<>();
+        map.put("viewMeasurements", link.canViewMeasurements());
+        map.put("editMeasurements", link.canEditMeasurements());
+        map.put("anamnesisActivity", link.anamnesisScopes().activity());
+        map.put("anamnesisHealth", link.anamnesisScopes().health());
+        map.put("anamnesisNutrition", link.anamnesisScopes().nutrition());
+        map.put("anamnesisHistory", link.canViewAnamnesisHistory());
+        map.put("independentWorkouts", link.trainingScopes().independentWorkouts());
+        map.put("trainingHistory", link.trainingScopes().history());
+        map.put("trainingMetrics", link.trainingScopes().metrics());
+        return map;
     }
 
     // ---------------------------------------------------------------- helpers
@@ -141,7 +182,7 @@ public class LinkService {
                 : users.findById(link.getPermissionsUpdatedBy()).map(User::getName).orElse(null);
         return new LinkView(link.getId(), party(personal), link.getOrigin(), link.getCreatedAt(),
                 link.canViewMeasurements(), link.canEditMeasurements(), link.getPermissionsUpdatedAt(), updatedBy,
-                link.anamnesisScopes());
+                link.anamnesisScopes(), link.trainingScopes(), link.canViewAnamnesisHistory());
     }
 
     private static SentRequest sent(LinkRequest r, User student) {

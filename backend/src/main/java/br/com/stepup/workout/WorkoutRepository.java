@@ -75,4 +75,42 @@ public interface WorkoutRepository extends JpaRepository<Workout, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT w FROM Workout w WHERE w.id = :id AND w.student.id IN :studentIds AND w.active = true")
     Optional<Workout> lockForStudent(@Param("id") Long id, @Param("studentIds") Collection<Long> studentIds);
+
+    // --- v0.1.2: visão do TITULAR (owner_user_id), independente de vínculos.
+
+    /** Ativos que o aluno pode executar: próprios + prescritos de vínculos ativos. */
+    @EntityGraph(attributePaths = {"student", "student.user", "author"})
+    @Query("""
+            SELECT w FROM Workout w LEFT JOIN w.student s
+            WHERE w.ownerUserId = :owner AND w.active = true
+              AND (w.origin = br.com.stepup.workout.WorkoutOrigin.INDEPENDENT OR s.active = true)
+            ORDER BY w.createdAt DESC
+            """)
+    List<Workout> findActiveForOwner(@Param("owner") Long ownerUserId);
+
+    /** Treinos próprios arquivados. */
+    @EntityGraph(attributePaths = {"author"})
+    List<Workout> findAllByOwnerUserIdAndOriginAndActiveFalseOrderByCreatedAtDesc(Long ownerUserId, WorkoutOrigin origin);
+
+    /** Prescritos ainda ativos de vínculos ENCERRADOS: só leitura para o aluno (pode duplicar). */
+    @EntityGraph(attributePaths = {"student", "student.user", "author"})
+    @Query("""
+            SELECT w FROM Workout w JOIN w.student s
+            WHERE w.ownerUserId = :owner AND w.active = true AND s.active = false
+            ORDER BY w.createdAt DESC
+            """)
+    List<Workout> findFormerPrescribedForOwner(@Param("owner") Long ownerUserId);
+
+    @EntityGraph(attributePaths = {"student", "student.user", "author", "exercises", "exercises.exercise"})
+    Optional<Workout> findByIdAndOwnerUserId(Long id, Long ownerUserId);
+
+    /** Visão do personal autorizado: treinos próprios ATIVOS do aluno. */
+    @EntityGraph(attributePaths = {"author"})
+    List<Workout> findAllByOwnerUserIdAndOriginAndActiveTrueOrderByCreatedAtDesc(Long ownerUserId, WorkoutOrigin origin);
+
+    List<Workout> findAllByOwnerUserIdOrderByCreatedAtAsc(Long ownerUserId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT w FROM Workout w WHERE w.id = :id AND w.ownerUserId = :owner")
+    Optional<Workout> lockOfOwner(@Param("id") Long id, @Param("owner") Long ownerUserId);
 }

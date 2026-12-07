@@ -7626,3 +7626,172 @@ a.client-row:hover { border-color: var(--color-primary-light); }
 .auth-card .field-hint, .auth-card .field-error { margin-top: -2px; font-size: .72rem; }
 .auth-switch { margin: 18px 0 0; color: var(--color-muted); font-size: .8rem; text-align: center; }
 .auth-switch a { color: var(--color-primary); font-weight: 600; }
+
+/* ==================================================================== v0.1.2 — Independent Training */
+
+.page-lead { margin: -6px 0 14px; color: var(--color-muted); font-size: .86rem; }
+
+/* origem discreta do treino */
+.origin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  color: var(--color-muted);
+  font-size: .7rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.origin-badge.independent { color: var(--color-primary-dark); }
+
+.notice-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 8px 12px;
+  color: var(--color-text);
+  background: var(--color-warning-soft);
+  border-radius: var(--radius-sm);
+  font-size: .8rem;
+}
+
+/* lista do aluno: arquivados / vínculos encerrados */
+.other-workouts-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  color: var(--color-text);
+  text-align: left;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.other-workouts-toggle > span { display: grid; flex: 1; }
+.other-workouts-toggle small { color: var(--color-muted); font-size: .74rem; }
+.other-workouts-toggle[aria-expanded='true'] > svg:last-child { transform: rotate(180deg); }
+.other-workouts .workout-card-list { margin-top: 10px; }
+
+/* detalhe do treino do aluno */
+.workout-meta-bar { display: grid; gap: 8px; margin: 4px 0 12px; }
+.workout-description { margin: 0; color: var(--color-muted); font-size: .86rem; white-space: pre-line; }
+.workout-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.exec-cancel { margin-top: 10px; }
+
+/* execução por série */
+.exec-sets-detailed { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.exec-set-row {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-soft);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+}
+.exec-set-row.saved { border-color: var(--color-success-soft); }
+.exec-set-row.has-error { border-color: var(--color-error); }
+.exec-set-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .8rem; }
+.save-state { display: inline-flex; align-items: center; gap: 4px; font-size: .7rem; font-weight: 600; }
+.save-state.saved { color: var(--color-success); }
+.save-state.pending { color: var(--color-muted); }
+.exec-set-fields { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.exec-field { display: grid; gap: 4px; min-width: 0; }
+.exec-field > label { margin: 0; font-size: .7rem; }
+.exec-field .exec-stepper { width: 150px; }
+.exec-field .exec-stepper input { min-height: 44px; font-weight: 600; text-align: center; }
+.exec-small input { width: 64px; min-height: 44px; text-align: center; }
+.load-input { display: flex; gap: 6px; align-items: stretch; }
+.load-input select { width: auto; min-width: 64px; min-height: 44px; }
+.load-input input { width: 84px; min-height: 44px; text-align: center; }
+.exec-save-set { justify-self: start; }
+.exec-unsaved { color: var(--color-warning); }
+.exec-prescribed-note { margin: 0 0 8px; }
+.exec-set-load { display: block; color: var(--color-muted); font-size: .68rem; }
+.exec-item.skipped { opacity: .78; }
+.exec-form-actions { display: flex; gap: 8px; align-items: center; }
+.exec-form-actions .exec-submit { flex: 1; margin-top: 0; }
+
+/* builder do aluno */
+.builder-load .load-input input { width: 100%; min-width: 0; }
+.builder-notes-label { margin-top: 10px; }
+.builder-footnote { margin-top: 14px; }
+
+/* histórico */
+.history-filters { margin-bottom: 12px; }
+.history-filters > summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: .84rem; font-weight: 600; }
+.history-filter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+.history-filter-grid label { display: grid; gap: 4px; margin: 0; font-size: .74rem; }
+.history-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.history-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  align-items: center;
+  padding: 12px 14px;
+  color: var(--color-text);
+  text-decoration: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+.history-item > *:not(svg) { grid-column: 1; }
+.history-item > svg { grid-column: 2; grid-row: 1 / span 4; color: var(--color-muted); }
+a.history-item:hover { border-color: var(--color-primary); }
+.history-when { color: var(--color-muted); font-size: .72rem; }
+.history-stats { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--color-muted); font-size: .74rem; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: .8rem; }
+
+/* detalhe da sessão */
+.execution-detail-head { display: grid; gap: 4px; margin-bottom: 12px; }
+.execution-detail-head h1 { margin: 0; font-size: 1.3rem; }
+.execution-totals { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin: 0 0 8px; }
+.execution-totals > div { padding: 10px 12px; background: var(--color-surface-soft); border-radius: var(--radius-sm); }
+.execution-totals dt { color: var(--color-muted); font-size: .7rem; }
+.execution-totals dd { margin: 2px 0 0; font-size: 1.05rem; font-weight: 700; }
+.execution-exercises { display: grid; gap: 12px; margin: 12px 0; padding: 0; list-style: none; }
+.execution-exercises > li { display: grid; gap: 6px; padding: 12px 14px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.execution-exercises > li.skipped { opacity: .75; }
+.execution-exercise-head { display: grid; }
+.execution-exercise-head small { color: var(--color-muted); font-size: .74rem; }
+.sets-table { width: 100%; border-collapse: collapse; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.sets-table th, .sets-table td { padding: 6px 4px; text-align: left; border-bottom: 1px solid var(--color-border); }
+.sets-table th { color: var(--color-muted); font-size: .7rem; font-weight: 600; }
+.corrections h2 { font-size: 1rem; }
+.corrections ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.corrections li { display: grid; gap: 2px; padding: 10px 12px; background: var(--color-surface-soft); border-radius: var(--radius-sm); font-size: .8rem; }
+.corrections small { color: var(--color-muted); }
+
+/* perfil: exportação e permissões de treino */
+.export-card { display: grid; gap: 8px; margin-top: 18px; padding: 14px; background: var(--color-surface-soft); border-radius: var(--radius-sm); }
+.export-card h3 { margin: 0; font-size: .95rem; }
+.export-card .button { justify-self: start; }
+.export-warning { display: flex; gap: 8px; align-items: flex-start; color: var(--color-text); }
+.export-warning svg { flex: 0 0 auto; color: var(--color-warning); }
+.permission-group { margin: 0; padding: 0; border: 0; }
+.permission-group > legend { margin-bottom: 4px; color: var(--color-muted); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+
+/* personal: treinos próprios compartilhados */
+.shared-independent { margin-top: 18px; }
+.shared-workouts { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.shared-workout-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  color: var(--color-text);
+  text-align: left;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.shared-workout-head > span { display: grid; flex: 1; }
+.shared-workout-head small { color: var(--color-muted); font-size: .72rem; }
+.exec-field-label { font-size: .7rem; font-weight: 600; color: var(--color-muted); }
+.exec-quick-secondary { display: flex; gap: 8px; }
+.exec-quick-secondary .button { flex: 1; }

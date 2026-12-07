@@ -2,6 +2,7 @@ package br.com.stepup.link;
 
 import br.com.stepup.anamnesis.AnamnesisScopes;
 import br.com.stepup.student.LinkOrigin;
+import br.com.stepup.student.TrainingScopes;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -39,14 +40,31 @@ public final class LinkDtos {
     public record LinkView(Long id, Party personal, LinkOrigin origin, Instant since,
                            boolean canViewMeasurements, boolean canEditMeasurements,
                            Instant permissionsUpdatedAt, String permissionsUpdatedByName,
-                           AnamnesisScopes anamnesis) {
+                           AnamnesisScopes anamnesis, TrainingScopes training, boolean anamnesisHistory) {
     }
 
     /** v0.1.1 — anamnesis é opcional: ausente = escopos da anamnese inalterados (clientes antigos continuam válidos). */
     public record PermissionsRequest(
             @NotNull(message = "Informe se o personal pode visualizar a ficha") Boolean canViewMeasurements,
             @NotNull(message = "Informe se o personal pode editar a ficha") Boolean canEditMeasurements,
-            @Valid ScopesRequest anamnesis) {
+            @Valid ScopesRequest anamnesis,
+            @Valid TrainingScopesRequest training,
+            Boolean anamnesisHistory) {
+
+        public PermissionsRequest(Boolean canViewMeasurements, Boolean canEditMeasurements, ScopesRequest anamnesis) {
+            this(canViewMeasurements, canEditMeasurements, anamnesis, null, null);
+        }
+    }
+
+    /** v0.1.2 — compartilhamentos de treino; bloco opcional (ausente = inalterados), mas completo quando enviado. */
+    public record TrainingScopesRequest(
+            @NotNull(message = "Informe o acesso aos treinos próprios") Boolean independentWorkouts,
+            @NotNull(message = "Informe o acesso ao histórico de treinos") Boolean history,
+            @NotNull(message = "Informe o acesso às métricas de evolução") Boolean metrics) {
+
+        public TrainingScopes toScopes() {
+            return new TrainingScopes(independentWorkouts, history, metrics);
+        }
     }
 
     /** Escopos da anamnese (todos obrigatórios quando o bloco é enviado: nada fica implícito). */

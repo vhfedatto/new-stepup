@@ -1,4 +1,4 @@
-import { Barbell, ChartLineUp, ClipboardText, House, ListChecks, Notebook, UserCircle, UsersThree } from '@phosphor-icons/react'
+import { Barbell, ChartLineUp, ClipboardText, ClockCounterClockwise, House, ListChecks, Notebook, UserCircle, UsersThree } from '@phosphor-icons/react'
 import { ReactNode } from 'react'
 import { Role } from '../services/session'
 
@@ -11,9 +11,10 @@ const personalItems: NavItem[] = [
   { to: '/workouts', label: 'Treinos', icon: size => <ClipboardText size={size} weight="duotone" /> },
 ]
 
-/** Aluno (v0.1.8): treinos (início), evolução e perfil (ficha, medidas, convites e permissões). */
+/** Aluno (v0.1.8; v0.1.2: + histórico): treinos (início), histórico, evolução e perfil (ficha, medidas, convites e permissões). */
 const studentItems: NavItem[] = [
   { to: '/my-workouts', label: 'Treinos', icon: size => <ListChecks size={size} weight="duotone" /> },
+  { to: '/my-history', label: 'Histórico', icon: size => <ClockCounterClockwise size={size} weight="duotone" /> },
   { to: '/my-evolution', label: 'Evolução', icon: size => <ChartLineUp size={size} weight="duotone" /> },
   { to: '/my-profile', label: 'Perfil', icon: size => <UserCircle size={size} weight="duotone" />, badge: 'linkRequests' },
 ]

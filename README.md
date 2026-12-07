@@ -27,4 +27,23 @@ Abra **http://localhost:3000**. Depois disso, os três serviços (`db`, `backend
 - **Dados da demonstração:** `npm run demo:seed` (idempotente), `npm run demo:verify` e `npm run demo:backup`.
 - Os testes E2E usam um banco separado (`stepup_e2e`, API 8081) e recusam as portas da demonstração (3000, 5173 e 8080).
 
+## Uso pessoal (v0.1.2 — treino independente)
+
+O StepUp funciona sem personal: crie uma conta em **Criar conta › Sou aluno**, monte seus treinos com o catálogo
+global (ou exercícios seus) e registre cada série com carga. O histórico e a evolução são seus.
+
+| Ação | Comando |
+|---|---|
+| Sem contas de demonstração | `STEPUP_PROFILE=prod` (no shell ou num `.env` na raiz) e `docker compose up -d --build` |
+| Backup verificado do banco | `npm run backup` (vai para `.stepup-backups/`, fora do Git; copie para fora do computador) |
+| Conferir / restaurar em banco isolado | `npm run backup:verify -- <pasta>` · `npm run backup:restore -- <pasta> --target stepup_restore_<nome>` |
+| Smoke test numa instância isolada | `npm run docker:smoke` |
+
+- Faça `npm run backup` **antes** de subir uma versão nova: o backend aplica as migrations no banco principal ao iniciar.
+- A restauração nunca sobrescreve o banco principal. A exportação pessoal (Perfil › Dados pessoais) é uma cópia
+  dos seus dados em JSON, não um backup restaurável.
+- Por padrão tudo escuta só em `127.0.0.1`. Não exponha o banco nem a API à internet.
+
+Detalhes: `documentacao-steps/v1.2.0/v0.1.2_independent_training.md`.
+
 Detalhes, variáveis e recuperação do banco: `documentacao-steps/v1.1.2_database_auth_docker.md`. A API e os testes do backend estão em [backend/README.md](backend/README.md).

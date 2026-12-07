@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.tuple;
 @IntegrationTest
 class MigrationUpgradeIntegrationTest {
 
-    private static final String LATEST = "12";
+    private static final String LATEST = "13";
 
     @Autowired
     DataSource dataSource;
@@ -213,7 +213,7 @@ class MigrationUpgradeIntegrationTest {
 
         flyway(s).migrate();
 
-        assertThat(currentVersion(s)).isEqualTo("12");
+        assertThat(currentVersion(s)).isEqualTo(LATEST);
         // vínculo de treino: permissões da ficha preservadas; escopos da anamnese desligados
         assertThat(jdbc.queryForMap("SELECT can_view_measurements, can_edit_measurements, can_view_anamnesis_activity, "
                 + "can_view_anamnesis_health, can_view_anamnesis_nutrition FROM " + s + ".students WHERE id = ?", link))
@@ -228,6 +228,90 @@ class MigrationUpgradeIntegrationTest {
         insert("INSERT INTO %s.users (name, email, username, password_hash, role) VALUES ('N', 'n12@mail.com', 'n12', 'x', 'NUTRITIONIST') RETURNING id", s);
         assertThatThrownBy(() -> insert("INSERT INTO %s.users (name, email, username, password_hash, role) "
                 + "VALUES ('X', 'x12@mail.com', 'x12', 'x', 'ADMIN') RETURNING id", s)).hasStackTraceContaining("ck_users_role");
+    }
+
+    // ================================================================ V12 -> V13 (treino independente)
+
+    @Test
+    void v12ComTreinosConclusoesEExecucoes_V13PreservaTudo_preencheTitularEAutoria_eNaoInventaCarga() {
+        String s = schemaAt("12");
+        long personalId = insert("INSERT INTO %s.users (name, email, username, password_hash, role) "
+                + "VALUES ('Paula', 'p12@mail.com', 'p12', 'x', 'PERSONAL') RETURNING id", s);
+        long aluno = insert("INSERT INTO %s.users (name, email, username, password_hash, role) "
+                + "VALUES ('Ana', 'a12@mail.com', 'a12', 'x', 'STUDENT') RETURNING id", s);
+        long link = insert("INSERT INTO %s.students (user_id, personal_id, origin, can_view_measurements, can_edit_measurements, "
+                + "can_view_anamnesis_health) VALUES (" + aluno + ", " + personalId + ", 'CREATED', TRUE, TRUE, TRUE) RETURNING id", s);
+        long exercise = insert("INSERT INTO %s.exercises (personal_id, name, muscle_group) VALUES (" + personalId + ", 'Leg press', 'Pernas') RETURNING id", s);
+        long workout = insert("INSERT INTO %s.workouts (personal_id, student_id, name) VALUES (" + personalId + ", " + link + ", 'Treino A') RETURNING id", s);
+        jdbc.update("INSERT INTO " + s + ".workout_exercises (workout_id, exercise_id, personal_id, position, sets, repetitions, rest_seconds) "
+                + "VALUES (?, ?, ?, 1, 3, 10, 60)", workout, exercise, personalId);
+        // conclusão do contrato original (sem execução) + execução detalhada concluída + execução em andamento
+        insert("INSERT INTO %s.workout_sessions (workout_id, request_id) VALUES (" + workout + ", gen_random_uuid()) RETURNING id", s);
+        long session = insert("INSERT INTO %s.workout_sessions (workout_id, request_id) VALUES (" + workout + ", gen_random_uuid()) RETURNING id", s);
+        long done = insert("INSERT INTO %s.workout_executions (workout_id, status, completed_at, session_id) "
+                + "VALUES (" + workout + ", 'COMPLETED', now(), " + session + ") RETURNING id", s);
+        long doneItem = insert("INSERT INTO %s.execution_exercises (execution_id, position, exercise_id, exercise_name, muscle_group, "
+                + "prescribed_sets, prescribed_reps, prescribed_rest, performed_reps, note, completed_at) VALUES ("
+                + done + ", 1, " + exercise + ", 'Leg press', 'Pernas', 3, 10, 60, '{10,9,8}', 'ok', now()) RETURNING id", s);
+        long running = insert("INSERT INTO %s.workout_executions (workout_id, status) VALUES (" + workout + ", 'IN_PROGRESS') RETURNING id", s);
+        insert("INSERT INTO %s.execution_exercises (execution_id, position, exercise_id, exercise_name, prescribed_sets, prescribed_reps) "
+                + "VALUES (" + running + ", 1, " + exercise + ", 'Leg press', 3, 10) RETURNING id", s);
+
+        flyway(s).migrate();
+
+        assertThat(currentVersion(s)).isEqualTo(LATEST);
+        // titular = usuário do vínculo; autor = personal; origem = prescrito (nada de personal/vínculo fictício)
+        assertThat(jdbc.queryForMap("SELECT owner_user_id, author_user_id, origin, personal_id, student_id FROM " + s + ".workouts WHERE id = ?", workout))
+                .containsEntry("owner_user_id", aluno).containsEntry("author_user_id", personalId).containsEntry("origin", "PRESCRIBED")
+                .containsEntry("personal_id", personalId).containsEntry("student_id", link);
+        assertThat(count("%s.students", s)).isEqualTo(1);
+        // conclusões e execuções preservadas, com titular e snapshot do nome marcado como reconstruído
+        assertThat(count("%s.workout_sessions", s)).isEqualTo(2);
+        assertThat(jdbc.queryForList("SELECT owner_user_id, workout_name, workout_origin, workout_author_user_id, snapshot_backfilled, status "
+                + "FROM " + s + ".workout_executions ORDER BY id"))
+                .extracting(r -> r.get("owner_user_id"), r -> r.get("workout_name"), r -> r.get("workout_origin"),
+                        r -> r.get("workout_author_user_id"), r -> r.get("snapshot_backfilled"), r -> r.get("status"))
+                .containsExactly(tuple(aluno, "Treino A", "PRESCRIBED", personalId, true, "COMPLETED"),
+                        tuple(aluno, "Treino A", "PRESCRIBED", personalId, true, "IN_PROGRESS"));
+        // séries reconstruídas das repetições, SEM carga (desconhecida ≠ zero)
+        assertThat(jdbc.queryForList("SELECT set_number, performed_reps, load_type, load_value, load_unit, rpe, rir FROM " + s
+                + ".execution_sets WHERE execution_exercise_id = ? ORDER BY set_number", doneItem))
+                .extracting(r -> r.get("set_number"), r -> r.get("performed_reps"), r -> r.get("load_type"), r -> r.get("load_value"),
+                        r -> r.get("load_unit"), r -> r.get("rpe"), r -> r.get("rir"))
+                .containsExactly(tuple(1, 10, null, null, null, null, null), tuple(2, 9, null, null, null, null, null),
+                        tuple(3, 8, null, null, null, null, null));
+        assertThat(count("%s.execution_sets", s)).isEqualTo(3); // pendente não ganha série
+        assertThat(jdbc.queryForObject("SELECT load_value FROM " + s + ".workout_exercises WHERE workout_id = ?", Object.class, workout)).isNull();
+        // permissões antigas intactas; as novas começam desligadas
+        assertThat(jdbc.queryForMap("SELECT can_view_measurements, can_edit_measurements, can_view_anamnesis_health, "
+                + "can_view_independent_workouts, can_view_training_history, can_view_training_metrics, can_view_anamnesis_history, "
+                + "ended_at FROM " + s + ".students WHERE id = ?", link))
+                .containsEntry("can_view_measurements", true).containsEntry("can_edit_measurements", true)
+                .containsEntry("can_view_anamnesis_health", true)
+                .containsEntry("can_view_independent_workouts", false).containsEntry("can_view_training_history", false)
+                .containsEntry("can_view_training_metrics", false).containsEntry("can_view_anamnesis_history", false)
+                .containsEntry("ended_at", null);
+        // exercício do personal preservado; catálogo global criado uma vez, sem dono
+        assertThat(jdbc.queryForMap("SELECT personal_id, owner_user_id, catalog_slug FROM " + s + ".exercises WHERE id = ?", exercise))
+                .containsEntry("personal_id", personalId).containsEntry("owner_user_id", null).containsEntry("catalog_slug", null);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + s + ".exercises WHERE catalog_slug IS NOT NULL "
+                + "AND personal_id IS NULL AND owner_user_id IS NULL", Long.class)).isGreaterThanOrEqualTo(60);
+        assertThat(count("%s.training_audit_events", s)).isZero();
+
+        // o schema evoluído aceita um treino independente e recusa combinações inválidas
+        long catalogEx = jdbc.queryForObject("SELECT id FROM " + s + ".exercises WHERE catalog_slug IS NOT NULL ORDER BY id LIMIT 1", Long.class);
+        long own = insert("INSERT INTO %s.workouts (owner_user_id, author_user_id, origin, name) VALUES ("
+                + aluno + ", " + aluno + ", 'INDEPENDENT', 'Meu treino') RETURNING id", s);
+        jdbc.update("INSERT INTO " + s + ".workout_exercises (workout_id, exercise_id, position, sets, repetitions, load_value, load_unit) "
+                + "VALUES (?, ?, 1, 3, 10, 40, 'KG')", own, catalogEx);
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO " + s + ".workout_exercises (workout_id, exercise_id, position, sets, repetitions) "
+                + "VALUES (?, ?, 2, 3, 10)", own, exercise)).hasStackTraceContaining("catálogo ou do titular");
+        assertThatThrownBy(() -> insert("INSERT INTO %s.workouts (owner_user_id, author_user_id, origin, personal_id, name) VALUES ("
+                + aluno + ", " + aluno + ", 'INDEPENDENT', " + personalId + ", 'X') RETURNING id", s)).hasStackTraceContaining("ck_workouts_origin");
+        assertThatThrownBy(() -> jdbc.update("UPDATE " + s + ".workouts SET author_user_id = ? WHERE id = ?", aluno, workout))
+                .hasStackTraceContaining("não mudam");
+        assertThatThrownBy(() -> jdbc.update("UPDATE " + s + ".exercises SET owner_user_id = ?, personal_id = NULL WHERE id = ?", aluno, exercise))
+                .hasStackTraceContaining("não muda");
     }
 
     // ================================================================ seed de desenvolvimento (profile dev)

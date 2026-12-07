@@ -164,7 +164,8 @@ test.describe('v0.1.1 — anamnese e Nutrição', () => {
     await expect(nutri.getByText('O aluno não liberou as medidas para você.')).toBeVisible()
 
     // aluno encerra o vínculo → nutricionista perde o acesso
-    await page.getByRole('button', { name: 'Encerrar vínculo' }).click()
+    // v0.1.2: o vínculo de treino também tem "Encerrar vínculo"; este é o da nutricionista.
+    await card.getByRole('button', { name: 'Encerrar vínculo' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Encerrar vínculo' }).click()
     await expect(page.getByText('Vínculo encerrado.')).toBeVisible()
     await nutri.reload()

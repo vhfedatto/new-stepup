@@ -3,7 +3,12 @@ package br.com.stepup.workout;
 import br.com.stepup.exercise.Exercise;
 import jakarta.persistence.*;
 
-/** Item do treino. Regras (posição única, séries/reps > 0, descanso >= 0) também têm CHECK no banco (V4). */
+import java.math.BigDecimal;
+
+/**
+ * Item do treino. Regras (posição única, séries/reps > 0, descanso >= 0, carga) também têm CHECK no banco.
+ * v0.1.2: carga planejada opcional (valor + unidade originais) e observação por exercício.
+ */
 @Entity
 @Table(name = "workout_exercises")
 public class WorkoutExercise {
@@ -21,10 +26,10 @@ public class WorkoutExercise {
     private Exercise exercise;
 
     /**
-     * Dono do treino, copiado dele. Faz parte das duas FKs compostas (V6): o banco recusa
-     * o item se o exercício não for do mesmo personal que o treino.
+     * Personal do treino, copiado dele (NULL no independente). Faz parte das FKs compostas (V6) e do trigger
+     * tr_workout_exercises_owner_guard (V13): o banco recusa exercício de outro dono.
      */
-    @Column(name = "personal_id", nullable = false, updatable = false)
+    @Column(name = "personal_id", updatable = false)
     private Long personalId;
 
     @Column(nullable = false)
@@ -39,11 +44,22 @@ public class WorkoutExercise {
     @Column(name = "rest_seconds")
     private Integer restSeconds;
 
+    @Column(name = "load_value", precision = 6, scale = 2)
+    private BigDecimal loadValue;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "load_unit", length = 2)
+    private LoadUnit loadUnit;
+
+    @Column(length = 300)
+    private String notes;
+
     /** Exigido pelo JPA. */
     protected WorkoutExercise() {
     }
 
-    WorkoutExercise(Workout workout, Exercise exercise, int position, int sets, int repetitions, Integer restSeconds) {
+    WorkoutExercise(Workout workout, Exercise exercise, int position, int sets, int repetitions, Integer restSeconds,
+                    BigDecimal loadValue, LoadUnit loadUnit, String notes) {
         this.workout = workout;
         this.exercise = exercise;
         this.personalId = workout.getPersonalId();
@@ -51,6 +67,9 @@ public class WorkoutExercise {
         this.sets = sets;
         this.repetitions = repetitions;
         this.restSeconds = restSeconds;
+        this.loadValue = loadValue;
+        this.loadUnit = loadUnit;
+        this.notes = notes;
     }
 
     public Long getId() { return id; }
@@ -61,4 +80,7 @@ public class WorkoutExercise {
     public int getSets() { return sets; }
     public int getRepetitions() { return repetitions; }
     public Integer getRestSeconds() { return restSeconds; }
+    public BigDecimal getLoadValue() { return loadValue; }
+    public LoadUnit getLoadUnit() { return loadUnit; }
+    public String getNotes() { return notes; }
 }

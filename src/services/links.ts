@@ -19,7 +19,15 @@ export interface LinkView {
   permissionsUpdatedAt: string | null
   permissionsUpdatedByName: string | null
   anamnesis: AnamnesisScopes
+  /** v0.1.2 — dados de treino compartilhados (tudo desligado por padrão, inclusive em vínculos antigos). */
+  training?: TrainingScopes
+  /** v0.1.2 — versões anteriores da anamnese (só nos escopos já concedidos). */
+  anamnesisHistory?: boolean
 }
+
+/** independentWorkouts = treinos criados pelo aluno; history = histórico completo; metrics = cargas e métricas esportivas. */
+export type TrainingScopes = { independentWorkouts: boolean; history: boolean; metrics: boolean }
+export const NO_TRAINING_SCOPES: TrainingScopes = { independentWorkouts: false, history: false, metrics: false }
 
 /** Avisa a navegação (selo de pendências) que algo mudou. */
 export const LINKS_CHANGED_EVENT = 'stepup:links-changed'
@@ -36,5 +44,8 @@ export const acceptLinkRequest = (id: number) => apiRequest<LinkView>(`/me/link-
 export const declineLinkRequest = (id: number) => apiRequest<void>(`/me/link-requests/${id}/decline`, { method: 'POST' })
 export const listMyLinks = () => apiRequest<LinkView[]>('/me/links')
 /** anamnesis omitido = escopos da anamnese inalterados. */
-export const setLinkPermissions = (id: number, canViewMeasurements: boolean, canEditMeasurements: boolean, anamnesis?: AnamnesisScopes) =>
-  apiRequest<LinkView>(`/me/links/${id}/permissions`, { method: 'PUT', body: { canViewMeasurements, canEditMeasurements, anamnesis } })
+export const setLinkPermissions = (id: number, canViewMeasurements: boolean, canEditMeasurements: boolean, anamnesis?: AnamnesisScopes,
+  training?: TrainingScopes, anamnesisHistory?: boolean) =>
+  apiRequest<LinkView>(`/me/links/${id}/permissions`, { method: 'PUT', body: { canViewMeasurements, canEditMeasurements, anamnesis, training, anamnesisHistory } })
+/** v0.1.2 — o aluno encerra o vínculo: permissões revogadas na hora; histórico e autoria preservados. */
+export const endLink = (id: number) => apiRequest<void>(`/me/links/${id}/end`, { method: 'POST' })

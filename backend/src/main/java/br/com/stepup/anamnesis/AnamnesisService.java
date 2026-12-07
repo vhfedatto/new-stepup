@@ -177,7 +177,27 @@ public class AnamnesisService {
         if (current.isEmpty()) {
             return new SharedAnamnesis(scopes, a.getStatus(), null, null, null, null, null, null, null, null);
         }
-        AnamnesisRevision r = current.get();
+        return filtered(a, current.get(), scopes);
+    }
+
+    /**
+     * v0.1.2 — histórico de versões para um profissional autorizado (permissão específica "histórico da anamnese"):
+     * cada revisão filtrada pelos MESMOS escopos da versão vigente. Mais recente primeiro. Nunca o rascunho.
+     */
+    @Transactional(readOnly = true)
+    public List<SharedAnamnesis> sharedRevisions(Long subjectUserId, AnamnesisScopes scopes) {
+        if (!scopes.any()) return List.of();
+        Optional<Anamnesis> found = anamneses.findByUserId(subjectUserId);
+        if (found.isEmpty()) return List.of();
+        List<SharedAnamnesis> out = new ArrayList<>();
+        for (AnamnesisRevision r : revisions.findAllByAnamnesisIdOrderByRevisionNumberAsc(found.get().getId())) {
+            out.add(filtered(found.get(), r, scopes));
+        }
+        Collections.reverse(out);
+        return out;
+    }
+
+    private SharedAnamnesis filtered(Anamnesis a, AnamnesisRevision r, AnamnesisScopes scopes) {
         AnamnesisAnswers x = read(r);
         Goals g = x.goals();
         SharedGoals goals = g == null ? null : nullIfAllNull(new SharedGoals(

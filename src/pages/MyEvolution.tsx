@@ -6,6 +6,6 @@ import { getMyEvolution } from '../services/evolution'
 export default function MyEvolution() {
   return <section className="page-section">
     <PageHeader title="Minha evolução" />
-    <EvolutionView load={getMyEvolution} viewer="student" />
+    <EvolutionView load={getMyEvolution} viewer="student" sessionHref={executionId => `/my-history/${executionId}`} />
   </section>
 }

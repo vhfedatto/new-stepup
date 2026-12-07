@@ -7,13 +7,18 @@
 # Segredos: lidos de backend/.env (copie de backend/.env.example). Nada de senha neste arquivo.
 # Portas (opcional, em um .env na raiz ou no shell): STEPUP_WEB_PORT (3000), STEPUP_API_PORT (8080),
 # STEPUP_DB_PORT (5432), STEPUP_BIND (127.0.0.1 = só esta máquina; 0.0.0.0 = acessível na rede local).
+# v0.1.2 — uso pessoal (sem contas de demonstração): STEPUP_PROFILE=prod. O catálogo global de exercícios vem
+# da migration V13, então funciona sem o profile dev. Instância ISOLADA (smoke test), sem tocar na principal:
+#   docker compose -p stepup-smoke ... com STEPUP_DB_CONTAINER, STEPUP_DB_VOLUME, STEPUP_IMAGE_PREFIX e portas
+#   próprias (passo a passo em documentacao-steps/v1.2.0/v0.1.2_independent_training.md). Os padrões abaixo são
+#   os da instalação principal e não mudaram.
 name: stepup
 
 services:
   db:
     image: postgres:17-alpine
     # Mesmo nome de antes: scripts de demo e E2E (docker exec stepup-postgres) continuam funcionando.
-    container_name: stepup-postgres
+    container_name: ${STEPUP_DB_CONTAINER:-stepup-postgres}
     env_file:
       - path: backend/.env
         required: true
@@ -31,7 +36,7 @@ services:
 
   backend:
     build: ./backend
-    image: stepup-backend
+    image: ${STEPUP_IMAGE_PREFIX:-stepup}-backend
     env_file:
       - path: backend/.env
         required: true
@@ -68,7 +73,7 @@ services:
       context: .
       args:
         VITE_API_URL: /api
-    image: stepup-frontend
+    image: ${STEPUP_IMAGE_PREFIX:-stepup}-frontend
     depends_on:
       backend:
         condition: service_healthy
@@ -92,4 +97,4 @@ services:
 volumes:
   pgdata:
     # Volume já existente da instalação anterior (backend/docker-compose.yml): os dados continuam os mesmos.
-    name: backend_stepup-pgdata
+    name: ${STEPUP_DB_VOLUME:-backend_stepup-pgdata}

@@ -102,5 +102,17 @@ public final class AnamnesisControllers {
                     .orElseThrow(() -> new NotFoundException("Aluno", id));
             return service.shared(link.getUser().getId(), link.anamnesisScopes());
         }
+
+        /** v0.1.2 — versões anteriores, só com a permissão específica e nos escopos concedidos. */
+        public record SharedRevisions(boolean shared, List<SharedAnamnesis> revisions) {
+        }
+
+        @GetMapping("/revisions")
+        public SharedRevisions revisions(@PathVariable Long id) {
+            Student link = links.findByIdAndPersonalIdAndActiveTrue(id, currentPersonal.getCurrentPersonalId())
+                    .orElseThrow(() -> new NotFoundException("Aluno", id));
+            if (!link.canViewAnamnesisHistory() || !link.anamnesisScopes().any()) return new SharedRevisions(false, List.of());
+            return new SharedRevisions(true, service.sharedRevisions(link.getUser().getId(), link.anamnesisScopes()));
+        }
     }
 }

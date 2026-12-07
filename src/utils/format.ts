@@ -36,3 +36,22 @@ export function formatRest(seconds: number | null) {
   const rest = seconds % 60
   return `${minutes}min${rest ? ` ${rest}s` : ''} de descanso`
 }
+
+/** v0.1.2 — "60,5 kg" / "135 lb" (valor e unidade originais, sem conversão). */
+export function formatLoad(value: number | null | undefined, unit: 'KG' | 'LB' | null | undefined) {
+  if (value == null || !unit) return ''
+  return `${value.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} ${unit.toLowerCase()}`
+}
+
+/** Carga de uma série: registrada, sem carga adicional ou não informada (nunca "0 kg"). */
+export function setLoadLabel(set: { loadType: 'NONE' | 'WEIGHT' | null; load: number | null; unit: 'KG' | 'LB' | null }) {
+  if (set.loadType === 'WEIGHT') return formatLoad(set.load, set.unit)
+  if (set.loadType === 'NONE') return 'sem carga'
+  return 'carga não informada'
+}
+
+/** Volume em kg com separador pt-BR; null = desconhecido (exibido como "—", nunca 0). */
+export function formatVolume(kg: number | null | undefined) {
+  if (kg == null) return '—'
+  return `${Math.round(kg).toLocaleString('pt-BR')} kg`
+}

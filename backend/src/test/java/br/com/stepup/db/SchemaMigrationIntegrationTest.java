@@ -37,7 +37,7 @@ class SchemaMigrationIntegrationTest {
         List<String> versions = jdbc.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank",
                 String.class);
-        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13");
 
         // Perfil test não carrega db/seed: nenhum usuário de demonstração.
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email LIKE '%@stepup.dev'", Long.class)).isZero();
@@ -55,7 +55,8 @@ class SchemaMigrationIntegrationTest {
                 SELECT table_name, column_name, data_type FROM information_schema.columns
                 WHERE table_schema = 'public' AND column_name IN ('created_at', 'updated_at', 'completed_at',
                     'started_at', 'responded_at', 'measured_at', 'permissions_updated_at', 'revised_at', 'discarded_at',
-                    'linked_at', 'ended_at', 'draft_updated_at', 'first_completed_at', 'submitted_at', 'erased_at')
+                    'linked_at', 'ended_at', 'draft_updated_at', 'first_completed_at', 'submitted_at', 'erased_at',
+                    'cancelled_at', 'skipped_at', 'recorded_at', 'corrected_at', 'occurred_at')
                 """);
         // V1–V7: users.created_at, students.created_at/updated_at, exercises, workouts, workout_sessions.completed_at
         // V9: students.permissions_updated_at, link_requests.created_at/responded_at, student_profiles.updated_at,
@@ -65,7 +66,10 @@ class SchemaMigrationIntegrationTest {
         // V12: nutritionist_profiles.updated_at; nutrition_links.permissions_updated_at/linked_at/created_at/updated_at/ended_at;
         //      anamneses.draft_updated_at/first_completed_at/created_at/updated_at; anamnesis_revisions.submitted_at;
         //      anamnesis_erasures.erased_at
-        assertThat(cols).hasSize(30);
+        // V13: exercises.updated_at; students.ended_at; workouts.updated_at; workout_executions.cancelled_at/updated_at;
+        //      execution_exercises.skipped_at; execution_sets.recorded_at/updated_at; execution_corrections.corrected_at;
+        //      training_audit_events.occurred_at
+        assertThat(cols).hasSize(40);
         assertThat(cols).allSatisfy(c -> assertThat(c.get("data_type")).isEqualTo("timestamp with time zone"));
     }
 

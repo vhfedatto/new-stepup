@@ -1,4 +1,4 @@
-import { ArrowRight, Bell, BowlFood, ChartLineUp, PencilSimple, Plus, UserPlus, UsersThree } from '@phosphor-icons/react'
+import { ArrowRight, Bell, BowlFood, ChartLineUp, DownloadSimple, PencilSimple, Plus, UserPlus, UsersThree } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import FeedbackBanner, { useRouteFeedback } from '../components/FeedbackBanner'
@@ -6,6 +6,7 @@ import ScopeSwitches from '../components/anamnesis/ScopeSwitches'
 import { useConfirm } from '../components/ConfirmDialog'
 import InviteCard, { registrationText } from '../components/InviteCard'
 import { AccountDetails, AccountDialog } from '../components/profile/AccountParts'
+import ExportDialog from '../components/profile/ExportDialog'
 import { FichaSummary, MeasurementDialog, MeasurementHistory, WeightTrend } from '../components/profile/ProfileParts'
 import SectionHeader from '../components/SectionHeader'
 import Segmented from '../components/Segmented'
@@ -13,7 +14,7 @@ import StateMessage from '../components/StateMessage'
 import StudentAvatar from '../components/StudentAvatar'
 import { Account, getAccount } from '../services/account'
 import { errorMessage } from '../services/api'
-import { AnamnesisScopes, acceptLinkRequest, declineLinkRequest, LinkView, listMyLinks, listReceivedRequests, notifyLinksChanged, ReceivedRequest, setLinkPermissions } from '../services/links'
+import { AnamnesisScopes, acceptLinkRequest, declineLinkRequest, endLink, LinkView, listMyLinks, listReceivedRequests, NO_TRAINING_SCOPES, notifyLinksChanged, ReceivedRequest, setLinkPermissions, TrainingScopes } from '../services/links'
 import { acceptNutritionInvite, declineNutritionInvite, listMyNutritionLinks, listNutritionInvites, NutritionLink, NutritionPermissions, ReceivedNutritionRequest, revokeNutritionLink, setNutritionPermissions } from '../services/nutrition'
 import { getMyProfile, listMyMeasurements, Measurement, myMeasurementOps, Profile } from '../services/profile'
 import { formatDate, formatDateTime } from '../utils/format'
@@ -42,7 +43,7 @@ export default function MyProfile() {
   // v1.1.2: recebe a mensagem de boas-vindas do cadastro (state da navegação).
   const [feedback, setFeedback] = useRouteFeedback()
   const [busy, setBusy] = useState<string | null>(null)
-  const [dialog, setDialog] = useState<'register' | 'account' | null>(null)
+  const [dialog, setDialog] = useState<'register' | 'account' | 'export' | null>(null)
   const [params, setParams] = useSearchParams()
   const tab = (['measures', 'personal', 'links'].includes(params.get('tab') ?? '') ? params.get('tab') : 'measures') as Tab
   const changeTab = (value: Tab) => setParams(value === 'measures' ? {} : { tab: value }, { replace: true })
@@ -92,15 +93,37 @@ export default function MyProfile() {
     }
   }
 
-  async function changePermission(link: LinkView, view: boolean, edit: boolean, anamnesis?: AnamnesisScopes) {
+  async function changePermission(link: LinkView, view: boolean, edit: boolean, anamnesis?: AnamnesisScopes, training?: TrainingScopes, anamnesisHistory?: boolean) {
     if (busy) return
     setBusy(`link-${link.id}`)
     setFeedback(null)
     try {
-      const updated = await setLinkPermissions(link.id, view, edit, anamnesis)
+      const updated = await setLinkPermissions(link.id, view, edit, anamnesis, training, anamnesisHistory)
       setLinks(current => current.map(item => item.id === updated.id ? updated : item))
     } catch (err) {
       setFeedback({ text: errorMessage(err, 'Não foi possível alterar a permissão.'), tone: 'error' })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  /** v0.1.2 — o aluno encerra o vínculo com o personal: acesso revogado na hora; histórico e autoria preservados. */
+  async function endTraining(link: LinkView) {
+    if (busy) return
+    const name = link.personal.name ?? 'este personal'
+    if (!await confirm({
+      title: `Encerrar vínculo com ${name}?`,
+      message: 'O acesso dele aos seus dados termina na hora e todas as permissões são revogadas. Seu histórico continua com você (inclusive os treinos que ele prescreveu, só para consulta e para duplicar). Um novo vínculo só com novo convite, e sem permissões.',
+      confirmLabel: 'Encerrar vínculo', tone: 'danger',
+    })) return
+    setBusy(`link-${link.id}`)
+    try {
+      await endLink(link.id)
+      setLinks(current => current.filter(item => item.id !== link.id))
+      setFeedback({ text: `Vínculo com ${name} encerrado. Seu histórico foi preservado.` })
+      notifyLinksChanged()
+    } catch (err) {
+      setFeedback({ text: errorMessage(err, 'Não foi possível encerrar o vínculo.'), tone: 'error' })
     } finally {
       setBusy(null)
     }
@@ -180,7 +203,7 @@ export default function MyProfile() {
       <div className="section-header"><h2 id="requests-title"><Bell size={18} weight="duotone" aria-hidden="true" /> Convites ({requests.length + nutritionInvites.length})</h2></div>
       <ul className="request-list">
         {requests.map(request => <InviteCard key={`p-${request.id}`} name={request.personal.name} username={request.personal.username} role="Personal"
-          createdAt={request.createdAt} text="Quer acompanhar seus treinos. Ao aceitar, ele vê seus treinos e conclusões; medidas e anamnese só se você liberar."
+          createdAt={request.createdAt} text="Quer acompanhar seus treinos. Ao aceitar, ele vê só os treinos que ele mesmo prescrever. Seus treinos próprios, histórico anterior, cargas, medidas e anamnese ficam privados até você liberar."
           busy={busy === `request-${request.id}`} disabled={busy !== null} onAccept={() => respond(request, true)} onDecline={() => respond(request, false)} />)}
         {nutritionInvites.map(invite => <InviteCard key={`n-${invite.id}`} name={invite.nutritionist.name} username={invite.nutritionist.username} role="Nutricionista"
           createdAt={invite.createdAt} extra={<small>{registrationText(invite.nutritionist.councilRegistration)}</small>}
@@ -227,6 +250,11 @@ export default function MyProfile() {
     {tab === 'personal' && <section className="profile-section">
       <SectionHeader title="Informações pessoais" action={<button className="section-link" type="button" onClick={() => setDialog('account')}>Editar</button>} />
       <AccountDetails account={account} profile={profile} />
+      <div className="export-card">
+        <h3>Meus dados</h3>
+        <p className="field-hint">Baixe uma cópia em JSON de tudo o que é seu no StepUp: perfil, medidas, anamnese, treinos, execuções com séries e cargas, correções e permissões. Serve para consulta e portabilidade; não é um backup para restaurar no app.</p>
+        <button className="button secondary" type="button" onClick={() => setDialog('export')}><DownloadSimple size={18} weight="bold" />Exportar meus dados</button>
+      </div>
     </section>}
 
     {/* D. Profissionais e permissões */}
@@ -258,9 +286,20 @@ export default function MyProfile() {
                     <span>Registrar e corrigir medidas<small>{link.canViewMeasurements ? 'Cada registro ou correção dele aparece no histórico com o nome dele.' : 'Libere a visualização primeiro.'}</small></span>
                   </label>
                 </div>
+                <TrainingSwitches link={link} disabled={busy !== null}
+                  onChange={next => changePermission(link, link.canViewMeasurements, link.canEditMeasurements, undefined, next)} />
                 <ScopeSwitches value={link.anamnesis} disabled={busy !== null}
                   onChange={next => changePermission(link, link.canViewMeasurements, link.canEditMeasurements, next)} />
+                <div className="permission-row">
+                  <label className="switch">
+                    <input type="checkbox" role="switch" checked={Boolean(link.anamnesisHistory)} disabled={busy !== null}
+                      onChange={event => changePermission(link, link.canViewMeasurements, link.canEditMeasurements, undefined, undefined, event.target.checked)} />
+                    <span className="switch-track" aria-hidden="true" />
+                    <span>Versões anteriores da anamnese<small>Só das partes da anamnese já liberadas acima.</small></span>
+                  </label>
+                </div>
                 {link.permissionsUpdatedAt && <small className="field-hint">Permissões alteradas em {formatDateTime(link.permissionsUpdatedAt)}{link.permissionsUpdatedByName ? ` por ${link.permissionsUpdatedByName}` : ''}.</small>}
+                <button className="button secondary danger-text link-end" type="button" onClick={() => endTraining(link)} disabled={busy !== null}>Encerrar vínculo</button>
               </li>
             })}
           </ul>}
@@ -290,12 +329,31 @@ export default function MyProfile() {
           </li>
         })}
       </ul>}
-      <p className="field-hint link-hint"><UserPlus size={14} weight="bold" aria-hidden="true" /> Treinos e conclusões são sempre visíveis para os personais vinculados. Medidas e cada parte da anamnese, só com a sua permissão, profissional por profissional. Nutricionistas não veem seus treinos.</p>
+      <p className="field-hint link-hint"><UserPlus size={14} weight="bold" aria-hidden="true" /> Cada personal vê os treinos que ele prescreveu e as conclusões deles. Seus treinos próprios, o histórico completo, cargas e métricas, medidas e cada parte da anamnese só com a sua permissão, profissional por profissional. Nutricionistas não veem seus treinos. Seus dados continuam seus se o vínculo terminar.</p>
     </section>}
 
     {dialog === 'register' && <MeasurementDialog initial={{ kind: 'register' }} ops={myMeasurementOps} onClose={() => setDialog(null)} onDone={message => refreshMeasures(message)} />}
     {dialog === 'account' && <AccountDialog account={account} profile={profile} onClose={() => setDialog(null)}
       onSaved={(nextAccount, nextProfile) => { setAccount(nextAccount); if (nextProfile) setProfile(nextProfile); setFeedback({ text: 'Dados atualizados.' }) }} />}
+    {dialog === 'export' && <ExportDialog onClose={() => setDialog(null)} onDone={() => { setDialog(null); setFeedback({ text: 'Arquivo gerado. Guarde em local seguro.' }) }} />}
     {confirmDialog}
   </section>
+}
+
+/** v0.1.2 — dados de treino por personal (tudo desligado por padrão, inclusive em vínculos antigos). */
+function TrainingSwitches({ link, disabled, onChange }: { link: LinkView; disabled: boolean; onChange: (next: TrainingScopes) => void }) {
+  const value = link.training ?? NO_TRAINING_SCOPES
+  const items: { key: keyof TrainingScopes; label: string; hint: string }[] = [
+    { key: 'independentWorkouts', label: 'Ver meus treinos próprios', hint: 'Treinos que você criou. Só leitura: ele nunca edita.' },
+    { key: 'history', label: 'Ver meu histórico completo', hint: 'Todas as sessões, inclusive anteriores ao vínculo e de treinos próprios.' },
+    { key: 'metrics', label: 'Ver cargas e métricas', hint: 'Evolução, cargas, volume e frequência de todos os seus treinos.' },
+  ]
+  return <fieldset className="permission-row permission-group" disabled={disabled}>
+    <legend>Treinos</legend>
+    {items.map(item => <label className="switch" key={item.key}>
+      <input type="checkbox" role="switch" checked={value[item.key]} onChange={event => onChange({ ...value, [item.key]: event.target.checked })} />
+      <span className="switch-track" aria-hidden="true" />
+      <span>{item.label}<small>{item.hint}</small></span>
+    </label>)}
+  </fieldset>
 }

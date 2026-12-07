@@ -1,5 +1,7 @@
 package br.com.stepup.student;
 
+import br.com.stepup.audit.AuditAction;
+import br.com.stepup.audit.TrainingAudit;
 import br.com.stepup.common.exception.ConflictException;
 import br.com.stepup.common.exception.NotFoundException;
 import br.com.stepup.student.dto.StudentRequest;
@@ -27,14 +29,16 @@ public class StudentService {
     private final PasswordEncoder passwordEncoder;
     private final UsernameService usernames;
     private final ProfileService profiles;
+    private final TrainingAudit audit;
 
     public StudentService(StudentRepository repository, UserRepository userRepository, PasswordEncoder passwordEncoder,
-                          UsernameService usernames, ProfileService profiles) {
+                          UsernameService usernames, ProfileService profiles, TrainingAudit audit) {
         this.repository = repository;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.usernames = usernames;
         this.profiles = profiles;
+        this.audit = audit;
     }
 
     @Transactional(readOnly = true)
@@ -109,7 +113,10 @@ public class StudentService {
     public void delete(Long personalId, Long id) {
         Student link = getOwned(personalId, id);
         boolean otherLinks = repository.countByUserIdAndActiveTrueAndIdNot(link.getUser().getId(), link.getId()) > 0;
-        link.deactivate(link.getOrigin() == LinkOrigin.CREATED && !otherLinks);
+        link.end(personalId, link.getOrigin() == LinkOrigin.CREATED && !otherLinks);
+        // v0.1.2: encerramento auditado; as permissões foram revogadas em Student#end.
+        audit.record(link.getUser().getId(), personalId, AuditAction.LINK_ENDED, TrainingAudit.Ref.link(link.getId()),
+                java.util.Map.of("kind", "TRAINING", "endedBy", "PERSONAL"));
     }
 
     private Student getOwned(Long personalId, Long id) {

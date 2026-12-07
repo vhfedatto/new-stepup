@@ -27,6 +27,22 @@ public interface WorkoutSessionRepository extends JpaRepository<WorkoutSession, 
             """)
     List<WorkoutSession> findAllForStudents(@Param("studentIds") Collection<Long> studentIds);
 
+    /** v0.1.2: todas as conclusões do TITULAR (treinos próprios e prescritos, de qualquer vínculo). */
+    @Query("""
+            SELECT s FROM WorkoutSession s JOIN FETCH s.workout w
+            WHERE w.ownerUserId = :owner
+            ORDER BY s.completedAt ASC, s.id ASC
+            """)
+    List<WorkoutSession> findAllForOwner(@Param("owner") Long ownerUserId);
+
+    /** v0.1.2: conclusões sem execução (contrato original, sem snapshot da estrutura). */
+    @Query("""
+            SELECT COUNT(s) FROM WorkoutSession s
+            WHERE s.workout.id = :workoutId
+              AND NOT EXISTS (SELECT 1 FROM WorkoutExecution e WHERE e.sessionId = s.id)
+            """)
+    long countWithoutSnapshot(@Param("workoutId") Long workoutId);
+
     /**
      * Grava a conclusão só se a chave ainda não foi usada neste treino. Seguro sob concorrência:
      * duas transações com a mesma chave esperam uma pela outra na UNIQUE (workout_id, request_id)

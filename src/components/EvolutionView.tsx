@@ -1,8 +1,9 @@
-import { Barbell, CalendarCheck, ChartLineUp, CheckCircle, ClockCounterClockwise, LockSimple, Scales } from '@phosphor-icons/react'
+import { Barbell, CalendarBlank, CalendarCheck, ChartLineUp, CheckCircle, ClockCounterClockwise, LockSimple, Scales, StackSimple } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { errorMessage } from '../services/api'
 import { Evolution, EvolutionRange } from '../services/evolution'
-import { formatDate, formatDateTime, plural } from '../utils/format'
+import { formatDate, formatDateTime, formatLoad, formatVolume, plural } from '../utils/format'
 import { timeAgo } from '../utils/visual'
 import { BarChart, ChartPoint, formatNumber, LineChart } from './charts/Charts'
 import { setsLabel } from './ExecutionExercise'
@@ -43,20 +44,26 @@ type Props = {
   load: (range: EvolutionRange) => Promise<Evolution>
   /** Quem está vendo: muda só os textos dos estados vazios. */
   viewer: 'student' | 'personal'
+  /** v0.1.2: link do detalhe de uma sessão detalhada (aluno). */
+  sessionHref?: (executionId: number) => string
 }
+
+type ExerciseMetric = 'reps' | 'load' | 'volume'
 
 /**
  * Evolução (v0.1.8; refinada na v0.1.9): frequência, peso e desempenho por exercício, sempre de registros reais.
  * Sem registro = estado vazio explicando como o dado aparece; nada é estimado ou inventado.
  * Gráfico só com 2+ pontos; comparações são diferenças simples entre dois registros, sem interpretação.
  */
-export default function EvolutionView({ load, viewer }: Props) {
+export default function EvolutionView({ load, viewer, sessionHref }: Props) {
   const [range, setRange] = useState<EvolutionRange>('90d')
   const [data, setData] = useState<Evolution | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
   const [granularity, setGranularity] = useState<'week' | 'month'>('week')
+  const [frequencyMetric, setFrequencyMetric] = useState<'count' | 'volume'>('count')
+  const [metric, setMetric] = useState<ExerciseMetric>('reps')
   const [exerciseId, setExerciseId] = useState<number | null>(null)
   const [exerciseQuery, setExerciseQuery] = useState('')
   const [showAllHistory, setShowAllHistory] = useState(false)
@@ -74,17 +81,20 @@ export default function EvolutionView({ load, viewer }: Props) {
 
   const frequency = useMemo<ChartPoint[]>(() => {
     if (!data) return []
+    // Volume: semanas/meses sem carga registrada ficam em 0 no gráfico de barras, mas o rótulo diz "sem carga registrada".
+    const value = (count: number, volume: number | null | undefined) => frequencyMetric === 'volume' ? Math.round(volume ?? 0) : count
+    const suffix = (volume: number | null | undefined) => frequencyMetric === 'volume' && volume == null ? ' · sem carga registrada' : ''
     return granularity === 'week'
       ? data.weekly.map(w => {
           const start = localDate(w.weekStart)
           const end = new Date(start); end.setDate(start.getDate() + 6)
-          return { key: w.weekStart, label: dayMonth.format(start), value: w.count, detail: `semana de ${dayMonth.format(start)} a ${dayMonth.format(end)}` }
+          return { key: w.weekStart, label: dayMonth.format(start), value: value(w.count, w.volumeKg), detail: `semana de ${dayMonth.format(start)} a ${dayMonth.format(end)}${suffix(w.volumeKg)}` }
         })
       : data.monthly.map(m => {
           const label = monthYear.format(localDate(m.month))
-          return { key: m.month, label, value: m.count, detail: label }
+          return { key: m.month, label, value: value(m.count, m.volumeKg), detail: `${label}${suffix(m.volumeKg)}` }
         })
-  }, [data, granularity])
+  }, [data, granularity, frequencyMetric])
 
   const weight = useMemo<ChartPoint[]>(() => {
     const series = data?.measurements?.weight ?? []
@@ -95,15 +105,17 @@ export default function EvolutionView({ load, viewer }: Props) {
   const filteredExercises = (data?.exercises ?? []).filter(item => matches(exerciseQuery, item.name, item.muscleGroup))
   const exercise = filteredExercises.find(e => e.exerciseId === exerciseId) ?? filteredExercises[0]
   const exercisePoints = useMemo<ChartPoint[]>(() => {
-    const series = exercise?.points ?? []
+    // Carga/volume: só sessões com carga registrada entram (sessão sem carga não vira zero).
+    const series = (exercise?.points ?? []).filter(point => metric === 'reps' || (metric === 'load' ? point.maxLoadKg != null : point.volumeKg != null))
     const labels = labelByDate(series.map(point => point.completedAt))
     return series.map((point, index) => ({
       key: point.completedAt,
       label: labels[index],
-      value: point.totalReps,
-      detail: `${point.reps.join(' · ')} reps (prescrito ${point.prescribedSets}×${point.prescribedReps})`,
+      value: metric === 'reps' ? point.totalReps : metric === 'load' ? point.maxLoadKg! : Math.round(point.volumeKg!),
+      detail: metric === 'reps' ? `${point.reps.join(' · ')} reps (prescrito ${point.prescribedSets}×${point.prescribedReps})`
+        : metric === 'load' ? `maior carga da sessão (em kg)` : `volume da sessão (Σ carga × reps, em kg)`,
     }))
-  }, [exercise])
+  }, [exercise, metric])
 
   const controls = <Segmented label="Período" options={RANGES} value={range} onChange={value => { setRange(value); setShowAllHistory(false) }} />
 
@@ -113,7 +125,9 @@ export default function EvolutionView({ load, viewer }: Props) {
   const { summary } = data
   const nothingYet = summary.totalCompletedSessions === 0
   const periodLabel = range === 'all' ? 'desde o início' : `nos últimos ${range === '30d' ? 30 : 90} dias`
-  const frequencyEmpty = frequency.every(point => point.value === 0)
+  const frequencyEmpty = data.weekly.every(week => week.count === 0) && data.monthly.every(month => month.count === 0)
+  const anyVolume = data.weekly.some(week => week.volumeKg != null) || data.monthly.some(month => month.volumeKg != null)
+  const exerciseHasLoad = (exercise?.points ?? []).some(point => point.maxLoadKg != null)
   // Frequência recente, com definição explícita: semanas (seg–dom) do período com ao menos 1 conclusão.
   const activeWeeks = data.weekly.filter(week => week.count > 0).length
 
@@ -131,16 +145,21 @@ export default function EvolutionView({ load, viewer }: Props) {
 
   return <div className={`evolution${loading ? ' is-refreshing' : ''}`} aria-busy={loading}>
     {controls}
+    {viewer === 'personal' && data.trainingScope === 'OWN_PRESCRIPTIONS' && <p className="notice-inline"><LockSimple size={15} weight="bold" aria-hidden="true" /> Mostrando só os treinos que você prescreveu. O aluno não compartilhou o restante das métricas de treino.</p>}
 
     <dl className="evo-stats">
       <div><dt><CheckCircle size={16} weight="bold" aria-hidden="true" />Treinos concluídos</dt><dd>{summary.completedSessions}</dd><small>{periodLabel}</small></div>
       <div><dt><Barbell size={16} weight="bold" aria-hidden="true" />Exercícios registrados</dt><dd>{summary.exercisesPerformed}</dd><small>{plural(summary.detailedSessions, 'treino detalhado', 'treinos detalhados')}</small></div>
+      {summary.trainingDays !== undefined && <div><dt><CalendarBlank size={16} weight="bold" aria-hidden="true" />Dias de treino</dt><dd>{summary.trainingDays}</dd><small>{periodLabel}</small></div>}
+      {summary.totalSets !== undefined && <div><dt><StackSimple size={16} weight="bold" aria-hidden="true" />Séries</dt><dd>{summary.totalSets}</dd><small>{summary.totalReps ?? 0} repetições</small></div>}
+      {summary.volumeKg !== undefined && <div><dt><Barbell size={16} weight="bold" aria-hidden="true" />Volume</dt><dd className={summary.volumeKg == null ? 'small' : ''}>{formatVolume(summary.volumeKg)}</dd><small>{summary.volumeKg == null ? 'nenhuma carga registrada' : `${plural(summary.weightedSets ?? 0, 'série com carga', 'séries com carga')}`}</small></div>}
       <div><dt><ClockCounterClockwise size={16} weight="bold" aria-hidden="true" />Último treino</dt><dd className="small">{summary.lastCompletedAt ? timeAgo(summary.lastCompletedAt) : '—'}</dd><small>{summary.lastCompletedAt ? formatDate(summary.lastCompletedAt) : 'nenhum ainda'}</small></div>
       {data.measurementsAccess !== 'NONE' && <div><dt><Scales size={16} weight="bold" aria-hidden="true" />Peso atual</dt><dd>{data.measurements?.currentWeightKg != null ? <>{formatNumber(data.measurements.currentWeightKg)}<span className="unit"> kg</span></> : '—'}</dd><small>{data.measurements?.weightMeasuredAt ? `medido em ${formatDate(data.measurements.weightMeasuredAt)}` : 'sem medida'}</small></div>}
     </dl>
 
     <section className="evo-card">
-      <SectionHeader title="Frequência" action={<Segmented label="Agrupar por" options={[{ value: 'week', label: 'Semanal' }, { value: 'month', label: 'Mensal' }]} value={granularity} onChange={setGranularity} />} />
+      <SectionHeader title={frequencyMetric === 'volume' ? 'Volume' : 'Frequência'} action={<Segmented label="Agrupar por" options={[{ value: 'week', label: 'Semanal' }, { value: 'month', label: 'Mensal' }]} value={granularity} onChange={setGranularity} />} />
+      {anyVolume && <Segmented label="Métrica" options={[{ value: 'count', label: 'Treinos' }, { value: 'volume', label: 'Volume (kg)' }]} value={frequencyMetric} onChange={setFrequencyMetric} />}
       {frequencyEmpty
         ? <div className="side-empty"><CalendarCheck size={22} weight="duotone" aria-hidden="true" /><p>{nothingYet
             ? (viewer === 'student' ? 'Conclua seu primeiro treino para ver a frequência aqui.' : 'O aluno ainda não concluiu nenhum treino.')
@@ -149,8 +168,10 @@ export default function EvolutionView({ load, viewer }: Props) {
             <p className="evo-highlight"><b>{activeWeeks}</b> de {plural(data.weekly.length, 'semana')} com treino concluído {periodLabel}</p>
             {frequency.length >= 2
               ? <>
-                  <p className="evo-caption">Treinos concluídos por {granularity === 'week' ? 'semana (início na segunda)' : 'mês'} · toque numa barra para ver o valor</p>
-                  <BarChart label={`Treinos concluídos por ${granularity === 'week' ? 'semana' : 'mês'}`} points={frequency} unit="treinos" formatValue={value => plural(value, 'treino')} categoryLabel={granularity === 'week' ? 'Semana' : 'Mês'} />
+                  <p className="evo-caption">{frequencyMetric === 'volume' ? 'Volume (Σ carga × repetições das séries com carga registrada, em kg)' : 'Treinos concluídos'} por {granularity === 'week' ? 'semana (início na segunda)' : 'mês'} · toque numa barra para ver o valor</p>
+                  {frequencyMetric === 'volume'
+                    ? <BarChart label={`Volume em kg por ${granularity === 'week' ? 'semana' : 'mês'}`} points={frequency} unit="kg" formatValue={value => `${formatNumber(value)} kg`} categoryLabel={granularity === 'week' ? 'Semana' : 'Mês'} />
+                    : <BarChart label={`Treinos concluídos por ${granularity === 'week' ? 'semana' : 'mês'}`} points={frequency} unit="treinos" formatValue={value => plural(value, 'treino')} categoryLabel={granularity === 'week' ? 'Semana' : 'Mês'} />}
                 </>
               : <p className="evo-caption">{plural(frequency[0]?.value ?? 0, 'treino')} {granularity === 'week' ? `na ${frequency[0]?.detail ?? 'semana'}` : `em ${frequency[0]?.detail ?? 'um mês'}`}. O gráfico aparece quando o período tiver mais de {granularity === 'week' ? 'uma semana' : 'um mês'}.</p>}
           </>}
@@ -196,11 +217,16 @@ export default function EvolutionView({ load, viewer }: Props) {
                     <div><dt>{previous ? 'Sessão mais recente' : 'Único registro'}</dt><dd>{setsLabel(latest.reps)}</dd><small>{formatDate(latest.completedAt)} · {latest.totalReps} reps</small></div>
                     {repsDelta !== null && <div><dt>Diferença</dt><dd>{signed(repsDelta)} reps</dd><small>no total da sessão</small></div>}
                   </dl>}
-                  <p className="evo-caption">Prescrito na sessão mais recente: {latest ? `${latest.prescribedSets} × ${latest.prescribedReps}` : '—'}. A comparação considera só as repetições registradas (a carga não é registrada).</p>
+                  {exercise.maxLoad
+                    ? <p className="evo-highlight">Maior carga {periodLabel}: <b>{formatLoad(exercise.maxLoad.load, exercise.maxLoad.unit)}</b>{exercise.maxLoad.unit === 'LB' ? ` (${formatNumber(exercise.maxLoad.loadKg)} kg)` : ''} × {exercise.maxLoad.reps} reps em {formatDate(exercise.maxLoad.completedAt)}</p>
+                    : <p className="evo-caption">Nenhuma carga registrada para este exercício {periodLabel} (séries sem carga ou com carga não informada).</p>}
+                  <p className="evo-caption">Prescrito na sessão mais recente: {latest ? `${latest.prescribedSets} × ${latest.prescribedReps}` : '—'}.</p>
+                  {exerciseHasLoad && <Segmented label="Métrica por sessão" options={[{ value: 'reps', label: 'Repetições' }, { value: 'load', label: 'Carga máx.' }, { value: 'volume', label: 'Volume' }]} value={metric} onChange={setMetric} />}
 
-                  {history.length >= 2
-                    ? <LineChart label={`Total de repetições de ${exercise.name} por treino`} points={exercisePoints} unit="reps" categoryLabel="Data" integer />
-                    : <p className="evo-caption">O gráfico e a comparação aparecem a partir do segundo registro deste exercício {periodLabel}.</p>}
+                  {exercisePoints.length >= 2
+                    ? <LineChart label={metric === 'reps' ? `Total de repetições de ${exercise.name} por treino` : metric === 'load' ? `Maior carga de ${exercise.name} por treino, em kg` : `Volume de ${exercise.name} por treino, em kg`}
+                        points={exercisePoints} unit={metric === 'reps' ? 'reps' : 'kg'} categoryLabel="Data" integer={metric !== 'load'} />
+                    : <p className="evo-caption">O gráfico aparece a partir do segundo registro {metric === 'reps' ? 'deste exercício' : 'com carga deste exercício'} {periodLabel}.</p>}
 
                   <div className="evo-history">
                     <h3>Histórico de sessões <small>({history.length})</small></h3>
@@ -208,7 +234,7 @@ export default function EvolutionView({ load, viewer }: Props) {
                       {visibleHistory.map(point => <li key={point.completedAt}>
                         <span className="measure-date">{formatDate(point.completedAt)}</span>
                         <b>{setsLabel(point.reps)}</b>
-                        <small>{point.totalReps} reps · prescrito {point.prescribedSets} × {point.prescribedReps}</small>
+                        <small>{point.totalReps} reps{point.maxLoadKg != null ? ` · máx. ${formatNumber(point.maxLoadKg)} kg` : ''} · prescrito {point.prescribedSets} × {point.prescribedReps}</small>
                       </li>)}
                     </ol>
                     {history.length > 5 && <button className="button secondary small" type="button" onClick={() => setShowAllHistory(value => !value)}>{showAllHistory ? 'Mostrar menos' : `Ver todas (${history.length})`}</button>}
@@ -225,7 +251,7 @@ export default function EvolutionView({ load, viewer }: Props) {
             {data.recentSessions.map(session => <li key={session.sessionId}>
               <span className="timeline-dot" aria-hidden="true"><CheckCircle size={14} weight="fill" /></span>
               <span className="timeline-copy">
-                <strong>{session.workoutName}</strong>
+                <strong>{sessionHref && session.executionId ? <Link to={sessionHref(session.executionId)}>{session.workoutName}</Link> : session.workoutName}</strong>
                 <small>{formatDateTime(session.completedAt)} · {session.detailed ? `${session.exercisesDone} de ${session.exercisesTotal} exercícios registrados` : 'concluído sem detalhe por exercício'}</small>
               </span>
             </li>)}

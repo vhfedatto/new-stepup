@@ -7,6 +7,7 @@ import ProtectedRoute from './components/ProtectedRoute'
 import Students from './pages/Students'
 import StudentForm from './pages/StudentForm'
 import StudentDetail from './pages/StudentDetail'
+import StudentExecution from './pages/StudentExecution'
 import Exercises from './pages/Exercises'
 import ExerciseFormPage from './pages/ExerciseFormPage'
 import WorkoutBuilder from './pages/WorkoutBuilder'
@@ -15,6 +16,9 @@ import Settings from './pages/Settings'
 import WorkoutDetailPage from './pages/WorkoutDetailPage'
 import MyWorkouts from './pages/MyWorkouts'
 import MyWorkoutDetail from './pages/MyWorkoutDetail'
+import MyWorkoutBuilder from './pages/MyWorkoutBuilder'
+import MyHistory from './pages/MyHistory'
+import MyExecution from './pages/MyExecution'
 import MyEvolution from './pages/MyEvolution'
 import MyProfile from './pages/MyProfile'
 import LinkStudent from './pages/LinkStudent'
@@ -45,6 +49,7 @@ export default function App() {
         <Route path="/students/link" element={<LinkStudent />} />
         <Route path="/students/:id" element={<StudentDetail />} />
         <Route path="/students/:id/edit" element={<StudentForm />} />
+        <Route path="/students/:id/history/:executionId" element={<StudentExecution />} />
         <Route path="/exercises" element={<Exercises />} />
         <Route path="/exercises/new" element={<ExerciseFormPage />} />
         <Route path="/exercises/:id/edit" element={<ExerciseFormPage />} />
@@ -60,7 +65,11 @@ export default function App() {
       </Route>
       <Route element={<ProtectedRoute role="STUDENT" />}>
         <Route path="/my-workouts" element={<MyWorkouts />} />
+        <Route path="/my-workouts/new" element={<MyWorkoutBuilder />} />
         <Route path="/my-workouts/:id" element={<MyWorkoutDetail />} />
+        <Route path="/my-workouts/:id/edit" element={<MyWorkoutBuilder />} />
+        <Route path="/my-history" element={<MyHistory />} />
+        <Route path="/my-history/:id" element={<MyExecution />} />
         <Route path="/my-evolution" element={<MyEvolution />} />
         <Route path="/my-profile" element={<MyProfile />} />
         {/* v1.2.0 / v0.1.1: anamnese e entrada da Nutrição do aluno. */}

@@ -1,4 +1,4 @@
-import { Barbell, CaretRight, CheckCircle } from '@phosphor-icons/react'
+import { Barbell, CaretRight, ChalkboardTeacher, CheckCircle, UserCircle } from '@phosphor-icons/react'
 import { WorkoutDetail, WorkoutSummary } from '../services/workouts'
 import { formatDate, plural } from '../utils/format'
 import MorphLink from './MorphLink'
@@ -18,6 +18,18 @@ export function exercisePreview(detail: WorkoutDetail, max = 2) {
   return names.join(' · ') + (extra > 0 ? ` · +${extra}` : '')
 }
 
+/**
+ * v0.1.2 — origem discreta: "Meu treino" (criado pelo aluno) ou "Prescrito por …" (personal).
+ * Respostas antigas sem origem não mostram nada.
+ */
+export function OriginBadge({ origin, authorName, linkActive }: { origin?: WorkoutSummary['origin']; authorName?: string | null; linkActive?: boolean }) {
+  if (!origin) return null
+  if (origin === 'INDEPENDENT') return <span className="origin-badge independent"><UserCircle size={13} weight="bold" aria-hidden="true" />Meu treino</span>
+  return <span className="origin-badge prescribed"><ChalkboardTeacher size={13} weight="bold" aria-hidden="true" />
+    {authorName ? `Prescrito por ${authorName}` : 'Prescrito'}{linkActive === false ? ' · vínculo encerrado' : ''}
+  </span>
+}
+
 /** Card de treino do aluno: nome, quantidade de exercícios e estado de conclusão (dados reais da API). */
 export default function WorkoutCard({ workout, detail, to }: Props) {
   const done = workout.completionCount > 0
@@ -27,6 +39,7 @@ export default function WorkoutCard({ workout, detail, to }: Props) {
     </span>
     <span className="workout-card-body">
       <strong>{workout.name}</strong>
+      <OriginBadge origin={workout.origin} authorName={workout.authorName} linkActive={workout.linkActive} />
       <span className="workout-card-meta">
         {detail !== null && <span>{detail ? plural(detail.exercises.length, 'exercício') : 'Carregando…'}</span>}
         {workout.inProgress

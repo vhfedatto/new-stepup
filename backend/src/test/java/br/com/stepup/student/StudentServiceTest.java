@@ -47,6 +47,9 @@ class StudentServiceTest {
     @Mock
     private ProfileService profiles;
 
+    @Mock
+    private br.com.stepup.audit.TrainingAudit audit;
+
     @InjectMocks
     private StudentService service;
 

@@ -1,5 +1,9 @@
 package br.com.stepup.workout;
 
+import br.com.stepup.audit.AuditAction;
+import br.com.stepup.user.UserRepository;
+import br.com.stepup.audit.TrainingAudit;
+import br.com.stepup.audit.TrainingAudit.Ref;
 import br.com.stepup.common.exception.ConflictException;
 import br.com.stepup.common.exception.NotFoundException;
 import br.com.stepup.exercise.Exercise;
@@ -19,7 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -45,16 +48,20 @@ public class WorkoutService {
     private final ExerciseRepository exercises;
     private final WorkoutSummaries summaries;
     private final WorkoutExecutionRepository executions;
+    private final TrainingAudit audit;
+    private final UserRepository users;
 
     public WorkoutService(WorkoutRepository workouts, WorkoutSessionRepository sessions,
                           StudentRepository students, ExerciseRepository exercises, WorkoutSummaries summaries,
-                          WorkoutExecutionRepository executions) {
+                          WorkoutExecutionRepository executions, TrainingAudit audit, UserRepository users) {
+        this.users = users;
         this.workouts = workouts;
         this.sessions = sessions;
         this.students = students;
         this.exercises = exercises;
         this.summaries = summaries;
         this.executions = executions;
+        this.audit = audit;
     }
 
     /**
@@ -71,15 +78,21 @@ public class WorkoutService {
                 .stream()
                 .collect(Collectors.toMap(Exercise::getId, Function.identity()));
 
+        List<LoadUnit> units = WorkoutItems.units(req.exercises());
         Workout workout = new Workout(personalId, student, req.name().trim());
+        workout.showAuthor(users.getReferenceById(personalId));
+        workout.describe(WorkoutItems.blankToNull(req.description()));
         for (WorkoutExerciseRequest item : req.exercises()) {
-            Exercise exercise = owned.get(item.exerciseId());
-            if (exercise == null) {
+            if (!owned.containsKey(item.exerciseId())) {
                 throw new NotFoundException("Exercício", item.exerciseId());
             }
-            workout.addExercise(exercise, item.sets(), item.repetitions(), item.restSeconds());
         }
-        return WorkoutResponse.from(workouts.save(workout));
+        addItems(workout, req.exercises(), units, owned);
+        Workout saved = workouts.save(workout);
+        workouts.flush();
+        audit.record(saved.getOwnerUserId(), personalId, AuditAction.WORKOUT_CREATED, Ref.workout(saved.getId()),
+                Map.of("name", saved.getName(), "exercises", saved.getExercises().size()));
+        return WorkoutResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
@@ -131,7 +144,11 @@ public class WorkoutService {
 
     /** Idempotente: arquivar um treino já arquivado não muda nada. Trava o treino (serializa com execução/conclusão). */
     public void archive(Long personalId, Long id) {
-        locked(personalId, id).deactivate();
+        Workout workout = locked(personalId, id);
+        if (!workout.isActive()) return;
+        workout.deactivate();
+        audit.record(workout.getOwnerUserId(), personalId, AuditAction.WORKOUT_ARCHIVED, Ref.workout(workout.getId()),
+                Map.of("name", workout.getName()));
     }
 
     /** O aluno precisa estar ativo: treino de aluno desativado não volta a ficar disponível. */
@@ -140,7 +157,11 @@ public class WorkoutService {
         if (!workout.getStudent().isActive()) {
             throw new ConflictException("O aluno deste treino está desativado; reative o aluno antes de restaurar o treino.");
         }
-        workout.restore();
+        if (!workout.isActive()) {
+            workout.restore();
+            audit.record(workout.getOwnerUserId(), personalId, AuditAction.WORKOUT_RESTORED, Ref.workout(workout.getId()),
+                    Map.of("name", workout.getName()));
+        }
         return WorkoutResponse.from(workout);
     }
 
@@ -160,6 +181,8 @@ public class WorkoutService {
         if (executions.countByWorkoutId(workout.getId()) > 0) {
             throw new ConflictException("O aluno já começou este treino e há exercícios registrados. Arquive-o em vez de excluir.");
         }
+        audit.record(workout.getOwnerUserId(), personalId, AuditAction.WORKOUT_DELETED, Ref.workout(workout.getId()),
+                Map.of("name", workout.getName()));
         workouts.delete(workout);
     }
 
@@ -172,9 +195,16 @@ public class WorkoutService {
         // v0.1.8: trava o treino ANTES de checar conclusões. Uma conclusão concorrente (que também trava)
         // espera esta transação terminar, ou esta espera a conclusão e então vê completions > 0 → 409.
         Workout workout = locked(personalId, id);
+        List<LoadUnit> units = WorkoutItems.units(req.exercises());
+        String previousName = workout.getName();
+        String previousDescription = workout.getDescription();
         workout.rename(req.name().trim());
+        workout.describe(WorkoutItems.blankToNull(req.description()));
+        boolean detailsChanged = !previousName.equals(workout.getName())
+                || !java.util.Objects.equals(previousDescription, workout.getDescription());
 
-        if (sameStructure(workout, req)) {
+        if (WorkoutItems.sameStructure(workout, req.exercises(), units)) {
+            if (detailsChanged) auditUpdate(workout, personalId, previousName, false);
             return WorkoutResponse.from(workout);
         }
         long completions = sessions.countByWorkoutId(workout.getId());
@@ -199,29 +229,26 @@ public class WorkoutService {
         // Apaga os itens antigos ANTES de inserir os novos (posição é UNIQUE por treino).
         workout.clearExercises();
         workouts.flush();
-        for (WorkoutExerciseRequest item : req.exercises()) {
-            workout.addExercise(owned.get(item.exerciseId()), item.sets(), item.repetitions(), item.restSeconds());
-        }
-        return WorkoutResponse.from(workouts.saveAndFlush(workout));
+        addItems(workout, req.exercises(), units, owned);
+        Workout saved = workouts.saveAndFlush(workout);
+        auditUpdate(saved, personalId, previousName, true);
+        return WorkoutResponse.from(saved);
     }
 
-    /** Mesmos itens, na mesma ordem, com as mesmas séries/repetições/descanso. */
-    private static boolean sameStructure(Workout workout, WorkoutUpdateRequest req) {
-        List<WorkoutExercise> current = workout.getExercises();
-        if (current.size() != req.exercises().size()) {
-            return false;
+    private void auditUpdate(Workout workout, Long personalId, String previousName, boolean structureChanged) {
+        Map<String, Object> details = new java.util.LinkedHashMap<>();
+        details.put("name", workout.getName());
+        if (!previousName.equals(workout.getName())) details.put("previousName", previousName);
+        details.put("structureChanged", structureChanged);
+        audit.record(workout.getOwnerUserId(), personalId, AuditAction.WORKOUT_UPDATED, Ref.workout(workout.getId()), details);
+    }
+
+    private static void addItems(Workout workout, List<WorkoutExerciseRequest> items, List<LoadUnit> units, Map<Long, Exercise> owned) {
+        for (int i = 0; i < items.size(); i++) {
+            WorkoutExerciseRequest item = items.get(i);
+            workout.addExercise(owned.get(item.exerciseId()), item.sets(), item.repetitions(), item.restSeconds(),
+                    units.get(i) == null ? null : item.load(), units.get(i), WorkoutItems.blankToNull(item.notes()));
         }
-        for (int i = 0; i < current.size(); i++) {
-            WorkoutExercise have = current.get(i);
-            WorkoutExerciseRequest want = req.exercises().get(i);
-            if (!have.getExercise().getId().equals(want.exerciseId())
-                    || have.getSets() != want.sets()
-                    || have.getRepetitions() != want.repetitions()
-                    || !Objects.equals(have.getRestSeconds(), want.restSeconds())) {
-                return false;
-            }
-        }
-        return true;
     }
 
     @Transactional(readOnly = true)

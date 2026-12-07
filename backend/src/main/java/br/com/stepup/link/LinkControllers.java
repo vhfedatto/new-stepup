@@ -82,6 +82,13 @@ public final class LinkControllers {
             return service.setPermissions(userId(), id, body);
         }
 
+        /** v0.1.2 — o aluno encerra o vínculo de treino (permissões revogadas na hora; dados preservados). */
+        @PostMapping("/links/{id}/end")
+        @ResponseStatus(HttpStatus.NO_CONTENT)
+        public void end(@PathVariable Long id) {
+            service.end(userId(), id);
+        }
+
         private Long userId() {
             return currentUser.getCurrentUser().id();
         }

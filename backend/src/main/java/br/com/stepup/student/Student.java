@@ -65,6 +65,26 @@ public class Student {
     @Column(name = "can_view_anamnesis_nutrition", nullable = false)
     private boolean canViewAnamnesisNutrition;
 
+    /** v0.1.2 — compartilhamentos de treino (V13). Sempre começam desligados. */
+    @Column(name = "can_view_independent_workouts", nullable = false)
+    private boolean canViewIndependentWorkouts;
+
+    @Column(name = "can_view_training_history", nullable = false)
+    private boolean canViewTrainingHistory;
+
+    @Column(name = "can_view_training_metrics", nullable = false)
+    private boolean canViewTrainingMetrics;
+
+    /** v0.1.2 — histórico de versões da anamnese (nos escopos já concedidos). */
+    @Column(name = "can_view_anamnesis_history", nullable = false)
+    private boolean canViewAnamnesisHistory;
+
+    @Column(name = "ended_at")
+    private Instant endedAt;
+
+    @Column(name = "ended_by")
+    private Long endedBy;
+
     @Column(name = "permissions_updated_at")
     private Instant permissionsUpdatedAt;
 
@@ -121,6 +141,34 @@ public class Student {
         this.permissionsUpdatedBy = byUserId;
     }
 
+    /** v0.1.2 — só o aluno (titular) chama. */
+    public void setTrainingScopes(TrainingScopes scopes, Long byUserId) {
+        this.canViewIndependentWorkouts = scopes.independentWorkouts();
+        this.canViewTrainingHistory = scopes.history();
+        this.canViewTrainingMetrics = scopes.metrics();
+        this.permissionsUpdatedAt = Instant.now();
+        this.permissionsUpdatedBy = byUserId;
+    }
+
+    /** v0.1.2 — só o aluno (titular) chama. */
+    public void setAnamnesisHistory(boolean allowed, Long byUserId) {
+        this.canViewAnamnesisHistory = allowed;
+        this.permissionsUpdatedAt = Instant.now();
+        this.permissionsUpdatedBy = byUserId;
+    }
+
+    private void clearPermissions() {
+        this.canViewMeasurements = false;
+        this.canEditMeasurements = false;
+        this.canViewAnamnesisActivity = false;
+        this.canViewAnamnesisHealth = false;
+        this.canViewAnamnesisNutrition = false;
+        this.canViewAnamnesisHistory = false;
+        this.canViewIndependentWorkouts = false;
+        this.canViewTrainingHistory = false;
+        this.canViewTrainingMetrics = false;
+    }
+
     /**
      * Novo vínculo aceito sobre um vínculo antigo encerrado: reativa sem permissões sobre a ficha.
      * v0.1.10: passa a valer como LINKED. A conta seguiu ativa sem este personal (pertence ao aluno) e voltou
@@ -130,11 +178,9 @@ public class Student {
     public void relink() {
         this.active = true;
         this.origin = LinkOrigin.LINKED;
-        this.canViewMeasurements = false;
-        this.canEditMeasurements = false;
-        this.canViewAnamnesisActivity = false;
-        this.canViewAnamnesisHealth = false;
-        this.canViewAnamnesisNutrition = false;
+        this.endedAt = null;
+        this.endedBy = null;
+        clearPermissions();
         this.permissionsUpdatedAt = Instant.now();
         this.permissionsUpdatedBy = user.getId();
     }
@@ -151,7 +197,20 @@ public class Student {
      * conta criada por este personal e sem outros vínculos ativos). Treinos e conclusões ficam no banco.
      */
     public void deactivate(boolean deactivateAccount) {
+        end(personalId, deactivateAccount);
+    }
+
+    /**
+     * v0.1.2 — encerra o vínculo (pelo personal ou pelo próprio aluno): todas as permissões são revogadas na hora
+     * e o encerramento fica registrado. Treinos, execuções e a autoria continuam como estão.
+     */
+    public void end(Long byUserId, boolean deactivateAccount) {
         this.active = false;
+        this.endedAt = Instant.now();
+        this.endedBy = byUserId;
+        clearPermissions();
+        this.permissionsUpdatedAt = this.endedAt;
+        this.permissionsUpdatedBy = byUserId;
         if (deactivateAccount) {
             this.user.deactivate();
         }
@@ -183,6 +242,13 @@ public class Student {
     public AnamnesisScopes anamnesisScopes() {
         return active ? new AnamnesisScopes(canViewAnamnesisActivity, canViewAnamnesisHealth, canViewAnamnesisNutrition) : AnamnesisScopes.NONE;
     }
+    /** v0.1.2 — vínculo encerrado não concede nada. */
+    public TrainingScopes trainingScopes() {
+        return active ? new TrainingScopes(canViewIndependentWorkouts, canViewTrainingHistory, canViewTrainingMetrics) : TrainingScopes.NONE;
+    }
+    public boolean canViewAnamnesisHistory() { return active && canViewAnamnesisHistory; }
+    public Instant getEndedAt() { return endedAt; }
+    public Long getEndedBy() { return endedBy; }
     public Instant getPermissionsUpdatedAt() { return permissionsUpdatedAt; }
     public Long getPermissionsUpdatedBy() { return permissionsUpdatedBy; }
     public Instant getCreatedAt() { return createdAt; }
