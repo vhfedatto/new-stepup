@@ -1,5 +1,5 @@
 import { Archive, ArrowRight, Barbell, Bell, CaretDown, ChartLineUp, CheckCircle, ClockCounterClockwise, IdentificationCard, LinkBreak, Play, Plus } from '@phosphor-icons/react'
-import { CSSProperties, ReactNode, useEffect, useState } from 'react'
+import { CSSProperties, ReactNode, useEffect, useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import FeedbackBanner, { useRouteFeedback } from '../components/FeedbackBanner'
 import MorphLink from '../components/MorphLink'
@@ -30,38 +30,64 @@ function runningWorkout(workouts: WorkoutSummary[]) {
     .sort((a, b) => (b.inProgress?.startedAt ?? '').localeCompare(a.inProgress?.startedAt ?? ''))[0]
 }
 
+type OtherStatus = Exclude<MyWorkoutStatus, 'active'>
+
 /**
  * v0.1.2 — treinos arquivados (próprios) e de vínculos encerrados (prescritos, só leitura). Carregados só
  * quando o aluno abre a seção.
+ *
+ * v1.2.x (flicker): ao abrir, a seção mostrava um esqueleto de card (≈140 px) e, ~35 ms depois, a resposta vazia
+ * trocava tudo por um "Nada por aqui." minúsculo (≈85 px): parecia abrir e fechar sozinha. Agora o painel fica
+ * montado (abre e fecha por altura, com `inert` quando fechado), o "Carregando" só aparece se a resposta demorar
+ * e ocupa a mesma altura do estado vazio, que é uma mensagem estável e útil. A lista já carregada fica guardada:
+ * reabrir mostra o conteúdo na hora e atualiza em silêncio.
  */
-function OtherWorkouts({ status, title, hint, icon }: { status: Exclude<MyWorkoutStatus, 'active'>; title: string; hint: string; icon: ReactNode }) {
+const OTHER_EMPTY: Record<OtherStatus, { title: string; text: string }> = {
+  archived: { title: 'Nenhum treino arquivado', text: 'Ao arquivar um treino seu, ele fica guardado aqui com o histórico, e você pode restaurá-lo quando quiser.' },
+  former: { title: 'Nenhum treino de vínculos encerrados', text: 'Quando um vínculo com personal termina, os treinos prescritos ficam aqui para consulta e cópia.' },
+}
+
+const LOADING_DELAY_MS = 250
+
+function OtherWorkouts({ status, title, hint, icon }: { status: OtherStatus; title: string; hint: string; icon: ReactNode }) {
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<WorkoutSummary[] | null>(null)
   const [error, setError] = useState('')
+  const [slow, setSlow] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const panelId = useId()
 
   useEffect(() => {
     if (!open) return
     let active = true
     setError('')
+    const timer = window.setTimeout(() => { if (active) setSlow(true) }, LOADING_DELAY_MS)
     listMyWorkouts(status)
       .then(list => { if (active) setItems(list) })
       .catch(err => { if (active) setError(errorMessage(err, 'Não foi possível carregar estes treinos.')) })
-    return () => { active = false }
+      .finally(() => { window.clearTimeout(timer); if (active) setSlow(false) })
+    return () => { active = false; window.clearTimeout(timer) }
   }, [open, status, attempt])
 
-  return <section className="home-section other-workouts">
-    <button type="button" className="other-workouts-toggle" aria-expanded={open} onClick={() => setOpen(value => !value)}>
-      {icon}<span><strong>{title}</strong><small>{hint}</small></span><CaretDown size={16} weight="bold" aria-hidden="true" />
+  const empty = OTHER_EMPTY[status]
+  let content: ReactNode = null
+  if (error) content = <StateMessage kind="error" text={error} onRetry={() => setAttempt(value => value + 1)} />
+  else if (items === null) content = <p className="other-workouts-note" aria-busy="true">{slow ? <><span className="spinner" aria-hidden="true" />Carregando treinos...</> : null}</p>
+  else if (items.length === 0) content = <p className="other-workouts-note other-workouts-empty">{icon}<span><strong>{empty.title}</strong><small>{empty.text}</small></span></p>
+  else content = <div className="workout-card-list" role="list">
+    {items.map(workout => <div role="listitem" key={workout.id}><WorkoutCard workout={workout} detail={null} to={`/my-workouts/${workout.id}`} /></div>)}
+  </div>
+
+  return <section className="other-workouts" data-open={open}>
+    <button type="button" className="other-workouts-toggle" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)}>
+      {icon}
+      <span><strong>{title}</strong><small>{hint}</small></span>
+      {items && items.length > 0 && <span className="other-workouts-count" aria-label={plural(items.length, 'treino')}>{items.length}</span>}
+      <CaretDown className="other-workouts-caret" size={16} weight="bold" aria-hidden="true" />
     </button>
-    {open && <>
-      {error && <StateMessage kind="error" text={error} onRetry={() => setAttempt(value => value + 1)} />}
-      {!error && items === null && <StateMessage kind="loading" rows={1} />}
-      {!error && items?.length === 0 && <p className="field-hint">Nada por aqui.</p>}
-      {!error && items && items.length > 0 && <div className="workout-card-list" role="list">
-        {items.map(workout => <div role="listitem" key={workout.id}><WorkoutCard workout={workout} detail={null} to={`/my-workouts/${workout.id}`} /></div>)}
-      </div>}
-    </>}
+    <div className="other-workouts-panel" id={panelId} role="region" aria-label={title} inert={!open} aria-hidden={!open}>
+      <div className="other-workouts-inner">{content}</div>
+    </div>
   </section>
 }
 
@@ -128,7 +154,7 @@ export default function MyWorkouts() {
       <ArrowRight size={18} weight="bold" aria-hidden="true" />
     </Link>}
 
-    {running?.inProgress && <MorphLink className="next-workout is-running" to={`/my-workouts/${running.id}`} state={{ preview: running }}>
+    {running?.inProgress && <Link className="next-workout is-running" to={`/my-workouts/${running.id}/play`}>
       <span className="next-workout-icon" aria-hidden="true"><Play size={26} weight="fill" /></span>
       <span className="next-workout-copy">
         <small>Continuar treino · iniciado {timeAgo(running.inProgress.startedAt)}</small>
@@ -136,8 +162,8 @@ export default function MyWorkouts() {
         <span>{running.inProgress.doneCount} de {plural(running.inProgress.total, 'exercício')} registrados</span>
         <span className="next-workout-bar" aria-hidden="true"><span style={{ '--progress': running.inProgress.total ? running.inProgress.doneCount / running.inProgress.total : 0 } as CSSProperties} /></span>
       </span>
-      <span className="next-workout-go">Continuar <ArrowRight size={18} weight="bold" aria-hidden="true" /></span>
-    </MorphLink>}
+      <span className="next-workout-go">Continuar treino <ArrowRight size={18} weight="bold" aria-hidden="true" /></span>
+    </Link>}
 
     {next && <MorphLink className="next-workout" to={`/my-workouts/${next.id}`} state={{ preview: next }}>
       <span className="next-workout-icon" aria-hidden="true">{next.completionCount > 0 ? <CheckCircle size={26} weight="fill" /> : <Barbell size={26} weight="duotone" />}</span>
@@ -167,8 +193,10 @@ export default function MyWorkouts() {
       </div>}
     </section>
 
-    <OtherWorkouts status="archived" title="Arquivados" hint="Seus treinos guardados; o histórico continua" icon={<Archive size={20} weight="duotone" aria-hidden="true" />} />
-    <OtherWorkouts status="former" title="De vínculos encerrados" hint="Treinos prescritos que você pode consultar e duplicar" icon={<LinkBreak size={20} weight="duotone" aria-hidden="true" />} />
+    <div className="home-section other-workouts-group">
+      <OtherWorkouts status="archived" title="Arquivados" hint="Seus treinos guardados; o histórico continua" icon={<Archive size={20} weight="duotone" aria-hidden="true" />} />
+      <OtherWorkouts status="former" title="De vínculos encerrados" hint="Treinos prescritos que você pode consultar e duplicar" icon={<LinkBreak size={20} weight="duotone" aria-hidden="true" />} />
+    </div>
 
     {recent && recent.length > 0 && <section className="home-section">
       <SectionHeader title="Últimas atividades" action={<Link className="section-link" to="/my-history">Ver histórico</Link>} />

@@ -1,6 +1,7 @@
 import { APIRequestContext, expect, Page, request as playwrightRequest, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { API_URL } from './support/env'
+import { finishInPlayer, playerTitle, startFromDetail } from './support/player'
 
 /**
  * v0.1.2 — Treino independente. Fluxos 1 a 5 da especificação (o 6, regressão, é a suíte inteira):
@@ -87,7 +88,6 @@ async function ownWorkoutWithSession(student: Account, name: string, load: numbe
   return workout as { id: number; name: string }
 }
 
-const exerciseItem = (page: Page, name: string) => page.locator('.exec-item').filter({ hasText: name })
 const confirmDialog = (page: Page) => page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Cancelar' }) })
 
 test.describe('v0.1.2 — treino independente', () => {
@@ -139,50 +139,61 @@ test.describe('v0.1.2 — treino independente', () => {
     await expect(page.locator('.origin-badge').first()).toHaveText('Meu treino')
     const workoutId = Number(page.url().split('/').pop())
 
-    // ---- Execução por série
-    await page.getByRole('button', { name: 'Iniciar treino' }).click()
-    const supino = exerciseItem(page, 'Supino reto com barra')
-    // O exercício atual abre sozinho.
-    await expect(supino).toContainText('Exercício 1 de 2')
-    await supino.getByRole('button', { name: 'Fiz diferente · ajustar' }).click()
+    // ---- Execução por série (v1.2.x: Workout Player)
+    await startFromDetail(page)
+    await expect(playerTitle(page)).toHaveText('Supino reto com barra')
+    await expect(page.locator('.player-heading strong')).toHaveText('Exercício 1 de 2')
+    // Carga planejada aparece separada da carga usada.
+    await expect(page.locator('.player-dose')).toContainText('Carga planejada40 kg')
+    await page.getByRole('button', { name: 'Registrar sem cronômetro' }).click()
     // A carga planejada (40 kg) vem preenchida; a 1ª série foi mais pesada, com RPE e RIR.
-    await expect(supino.getByRole('textbox', { name: 'Carga, 1ª série', exact: true })).toHaveValue('40')
-    await supino.getByRole('textbox', { name: 'Carga, 1ª série', exact: true }).fill('42,5')
-    await supino.getByRole('button', { name: 'RPE/RIR' }).click()
-    await supino.getByLabel('RPE, 1ª série').fill('8')
-    await supino.getByLabel('RIR, 1ª série').fill('2')
-    await supino.getByRole('button', { name: 'Salvar 1ª série' }).click()
-    await expect(supino.locator('.save-state.saved')).toHaveCount(1)
-    // 2ª série alterada e NÃO salva: fica só no aparelho, marcada como "não salva".
-    await supino.getByLabel('Série 2', { exact: true }).fill('9')
+    const load = page.getByRole('textbox', { name: 'Carga', exact: true })
+    await expect(page.getByLabel('Repetições')).toHaveValue('10')
+    await expect(load).toHaveValue('40')
+    await load.fill('42,5')
+    await page.getByRole('button', { name: 'Informar esforço (RPE/RIR)' }).click()
+    await page.getByLabel('RPE (opcional)').fill('8')
+    await page.getByLabel('RIR (opcional)').fill('2')
+    await page.getByRole('button', { name: 'Salvar série 1' }).click()
+    // Descanso prescrito (60s, padrão do montador) começa sozinho entre as séries.
+    const timerLabel = page.locator('.player-dock .player-timer-label')
+    await expect(timerLabel).toHaveText('Descanso')
 
-    // ---- Fluxo 2: recarregar (o app fechou no meio do treino)
+    // ---- Fluxo 2: recarregar (o app fechou no meio do treino, durante o descanso)
     await page.reload()
-    const resumed = exerciseItem(page, 'Supino reto com barra')
-    await expect(resumed).toContainText('Exercício 1 de 2')
-    await expect(resumed.getByText('1 série já salva')).toBeVisible()
-    await resumed.getByRole('button', { name: 'Séries e cargas' }).click()
-    await expect(resumed.getByRole('textbox', { name: 'Carga, 1ª série', exact: true })).toHaveValue('42,5')
-    await expect(resumed.getByLabel('Série 2', { exact: true })).toHaveValue('9')
-    await expect(resumed.locator('.save-state.saved')).toHaveCount(1)
-    await expect(resumed.locator('.save-state.pending')).toHaveCount(2)
-    // Na API, só a série realmente salva existe.
+    await expect(playerTitle(page)).toHaveText('Supino reto com barra')
+    await expect(timerLabel).toHaveText(/^Descanso/)
+    await expect(page.locator('.player-sets li')).toHaveCount(1)
+    await expect(page.locator('.player-sets li').first()).toContainText('42,5 kg')
+    // Na API, só a série realmente salva existe (sem duração: foi registrada sem cronômetro).
     const running = await send(student, 'get', `/me/workouts/${workoutId}/execution`)
     expect(running.exercises[0].sets).toHaveLength(1)
     expect(running.exercises[0].sets[0]).toMatchObject({ setNumber: 1, reps: 10, load: 42.5, unit: 'KG', rpe: 8, rir: 2 })
+    expect(running.exercises[0].sets[0].durationSeconds ?? null).toBeNull()
+    await page.getByRole('button', { name: 'Pular descanso' }).click()
 
-    await resumed.getByRole('button', { name: 'Registrar exercício' }).click()
-    await expect(resumed).toContainText('Feito: 10 · 9 · 10 reps · máx. 42,5 kg')
-    // O exercício próprio fica para outro dia.
-    const plank = exerciseItem(page, customName)
-    await expect(plank).toContainText('Exercício 2 de 2')
-    await plank.getByRole('button', { name: 'Pular' }).click()
-    await expect(plank).toContainText('Pulado nesta sessão')
+    // 2ª série: a carga sugerida é a que acabou de usar; voltou para 40 kg e saíram 9 reps.
+    await page.getByRole('button', { name: 'Registrar sem cronômetro' }).click()
+    await expect(load).toHaveValue('42,5')
+    await load.fill('40')
+    await page.getByLabel('Repetições').fill('9')
+    await page.getByRole('button', { name: 'Salvar série 2' }).click()
+    await page.getByRole('button', { name: 'Pular descanso' }).click()
+    await page.getByRole('button', { name: 'Registrar sem cronômetro' }).click()
+    await expect(load).toHaveValue('40')
+    await page.getByRole('button', { name: 'Salvar e concluir exercício' }).click()
 
-    await page.getByRole('button', { name: 'Finalizar treino' }).click()
-    await expect(page.getByRole('status').filter({ hasText: 'Treino concluído!' })).toBeVisible()
+    // O exercício próprio fica para outro dia (não feito; confirmação antes).
+    await expect(playerTitle(page)).toHaveText(customName)
+    await expect(page.locator('.player-dose')).not.toContainText('Carga planejada')
+    await page.getByRole('button', { name: 'Não vou fazer' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Marcar como não feito' }).click()
+    await expect(page.locator('.player-setline')).toHaveText('Não feito nesta sessão')
+
+    await finishInPlayer(page)
     // Volume = 42,5×10 + 40×9 + 40×10 = 1.185 kg (só séries com carga informada).
-    await expect(page.locator('.complete-panel, .page-section').getByText('1.185 kg').first()).toBeVisible()
+    await expect(page.locator('.player-finish-stats')).toContainText('Volume1.185 kg')
+    await expect(page.locator('.player-finish')).toContainText('1 exercício marcado como não feito')
 
     // ---- Fluxo 3: editar o treino depois NÃO muda o que foi feito naquele dia
     await page.goto(`/my-workouts/${workoutId}/edit`)

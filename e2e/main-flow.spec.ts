@@ -1,4 +1,5 @@
 import { expect, Page, test } from '@playwright/test'
+import { finishInPlayer, logExercise, startFromDetail } from './support/player'
 
 const PERSONAL_EMAIL = 'personal@stepup.dev'
 const STUDENT_PASSWORD = 'stepup123'
@@ -70,13 +71,15 @@ test.describe('STEP-18 — fluxo principal Front → API → Banco', () => {
     await page.locator('a.workout-card').filter({ hasText: workoutName }).click()
     await expect(page).toHaveURL(/\/my-workouts\/\d+$/)
     await expect(page.getByRole('heading', { name: workoutName })).toBeVisible()
-    // v0.1.8: execução por exercício (Iniciar → registrar → Finalizar); nada é registrado sem ação explícita.
-    await page.getByRole('button', { name: 'Iniciar treino' }).click()
-    await expect(page.getByText('0 de 1 exercícios feitos')).toBeVisible()
-    await page.getByRole('button', { name: 'Concluir como prescrito' }).click()
-    await expect(page.getByText('1 de 1 exercícios feitos')).toBeVisible()
-    await page.getByRole('button', { name: 'Finalizar treino' }).click()
-    await expect(page.getByRole('status')).toContainText('Treino concluído!')
+    // v1.2.x: execução no Workout Player (Iniciar → séries → Finalizar); nada é registrado sem ação explícita.
+    await startFromDetail(page)
+    await expect(page.locator('.player-heading strong')).toHaveText('Exercício 1 de 1')
+    // Séries prescritas = padrão do montador; lidas do próprio player.
+    const sets = Number(await page.locator('.player-dose div').filter({ hasText: 'Séries' }).locator('dd').textContent())
+    expect(sets).toBeGreaterThan(0)
+    await logExercise(page, sets)
+    await expect(page.locator('.player-setline')).toHaveText(sets === 1 ? 'Concluído · 1 série' : `Concluído · ${sets} séries`)
+    await finishInPlayer(page)
 
     // O aluno seed não deve enxergar o treino recém-atribuído a outro aluno.
     // Mantém a sessão do fluxo principal intacta para a consulta final do Personal.

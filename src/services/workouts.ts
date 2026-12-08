@@ -227,6 +227,8 @@ export interface SetView {
   loadKg: number | null
   rpe: number | null
   rir: number | null
+  /** V14 — tempo cronometrado pelo Workout Player (s); null/ausente = série não cronometrada. */
+  durationSeconds?: number | null
 }
 
 export interface ExecutionItem {
@@ -268,8 +270,11 @@ export interface Execution {
   snapshotBackfilled?: boolean
 }
 
-/** Uma série: só reps é obrigatório. Carga ausente = não informada (nunca vira zero). */
-export type SetInput = { reps: number; loadType?: LoadType; load?: number; unit?: LoadUnit; rpe?: number; rir?: number }
+/**
+ * Uma série: só reps é obrigatório. Carga ausente = não informada (nunca vira zero).
+ * durationSeconds (V14): tempo medido pelo cronômetro do player; só vale em saveSet (ausente = mantém/não cronometrada).
+ */
+export type SetInput = { reps: number; loadType?: LoadType; load?: number; unit?: LoadUnit; rpe?: number; rir?: number; durationSeconds?: number }
 
 /** Execução em andamento, ou null se o treino ainda não foi iniciado (API responde 204). */
 export async function getExecution(workoutId: number | string): Promise<Execution | null> {

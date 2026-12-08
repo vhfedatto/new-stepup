@@ -87,7 +87,7 @@ public class ExecutionService {
     /** v0.1.2 — salva UMA série (cria a próxima ou atualiza uma existente). Não marca o exercício como feito. */
     public ExecutionResponse saveSet(Long userId, Long workoutId, int position, int setNumber, SetRequest req) {
         WorkoutExecution execution = inProgress(userId, workoutId);
-        itemAt(execution, position).saveSet(setNumber, SetRequests.toValues(req));
+        itemAt(execution, position).saveSet(setNumber, SetRequests.toValues(req), req.durationSeconds());
         return save(execution);
     }
 

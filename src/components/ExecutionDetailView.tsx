@@ -1,6 +1,7 @@
 import { PencilSimple } from '@phosphor-icons/react'
 import { FormEvent, useState } from 'react'
 import { ApiError, errorMessage } from '../services/api'
+import { formatClock } from '../services/playerClock'
 import { correctExecution, CorrectionView, ExecutionDetail } from '../services/history'
 import { ExecutionItem, SetView } from '../services/workouts'
 import { formatDateTime, formatLoad, formatVolume, plural, setLoadLabel } from '../utils/format'
@@ -15,6 +16,9 @@ type Props = {
 }
 
 type Target = { item: ExecutionItem; set: SetView | null }
+
+/** v1.2.x: coluna "Tempo" só quando alguma série do exercício foi cronometrada no player (sessões antigas não têm). */
+const timed = (item: ExecutionItem) => (item.sets ?? []).some(set => set.durationSeconds)
 
 function describe(value: Record<string, unknown>) {
   if ('note' in value && Object.keys(value).length === 1) return value.note ? `“${String(value.note)}”` : 'sem observação'
@@ -58,11 +62,12 @@ export default function ExecutionDetailView({ detail, onCorrected }: Props) {
         {item.skipped && <p className="field-hint">Pulado nesta sessão.</p>}
         {!item.skipped && !item.done && <p className="field-hint">Não registrado.</p>}
         {item.done && <table className="sets-table">
-          <thead><tr><th scope="col">Série</th><th scope="col">Reps</th><th scope="col">Carga</th><th scope="col">RPE</th><th scope="col">RIR</th>{onCorrected && <th scope="col"><span className="visually-hidden">Corrigir</span></th>}</tr></thead>
+          <thead><tr><th scope="col">Série</th><th scope="col">Reps</th><th scope="col">Carga</th><th scope="col">RPE</th><th scope="col">RIR</th>{timed(item) && <th scope="col">Tempo</th>}{onCorrected && <th scope="col"><span className="visually-hidden">Corrigir</span></th>}</tr></thead>
           <tbody>
             {(item.sets ?? []).map(set => <tr key={set.setNumber}>
               <td>{set.setNumber}</td><td>{set.reps}</td><td>{setLoadLabel(set)}</td>
               <td>{set.rpe ?? '—'}</td><td>{set.rir ?? '—'}</td>
+              {timed(item) && <td>{set.durationSeconds ? formatClock(set.durationSeconds * 1000) : '—'}</td>}
               {onCorrected && <td><button type="button" className="icon-button" aria-label={`Corrigir série ${set.setNumber} de ${item.name}`} onClick={() => setTarget({ item, set })}><PencilSimple size={16} /></button></td>}
             </tr>)}
           </tbody>

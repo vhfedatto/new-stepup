@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.tuple;
 @IntegrationTest
 class MigrationUpgradeIntegrationTest {
 
-    private static final String LATEST = "13";
+    private static final String LATEST = "14";
 
     @Autowired
     DataSource dataSource;
@@ -312,6 +312,48 @@ class MigrationUpgradeIntegrationTest {
                 .hasStackTraceContaining("não mudam");
         assertThatThrownBy(() -> jdbc.update("UPDATE " + s + ".exercises SET owner_user_id = ?, personal_id = NULL WHERE id = ?", aluno, exercise))
                 .hasStackTraceContaining("não muda");
+    }
+
+    // ================================================================ V13 -> V14 (duração cronometrada da série)
+
+    @Test
+    void v13ComSeriesRegistradas_V14PreservaAsSeriesSemInventarDuracao_eLimitaOValor() {
+        String s = schemaAt("12");
+        long personalId = insert("INSERT INTO %s.users (name, email, username, password_hash, role) "
+                + "VALUES ('Paula', 'p14@mail.com', 'p14', 'x', 'PERSONAL') RETURNING id", s);
+        long aluno = insert("INSERT INTO %s.users (name, email, username, password_hash, role) "
+                + "VALUES ('Ana', 'a14@mail.com', 'a14', 'x', 'STUDENT') RETURNING id", s);
+        long link = insert("INSERT INTO %s.students (user_id, personal_id, origin, can_view_measurements, can_edit_measurements, "
+                + "can_view_anamnesis_health) VALUES (" + aluno + ", " + personalId + ", 'CREATED', FALSE, FALSE, FALSE) RETURNING id", s);
+        long exercise = insert("INSERT INTO %s.exercises (personal_id, name, muscle_group) VALUES (" + personalId + ", 'Supino', 'Peito') RETURNING id", s);
+        long workout = insert("INSERT INTO %s.workouts (personal_id, student_id, name) VALUES (" + personalId + ", " + link + ", 'Treino A') RETURNING id", s);
+        long session = insert("INSERT INTO %s.workout_sessions (workout_id, request_id) VALUES (" + workout + ", gen_random_uuid()) RETURNING id", s);
+        long done = insert("INSERT INTO %s.workout_executions (workout_id, status, completed_at, session_id) "
+                + "VALUES (" + workout + ", 'COMPLETED', now(), " + session + ") RETURNING id", s);
+        long item = insert("INSERT INTO %s.execution_exercises (execution_id, position, exercise_id, exercise_name, muscle_group, "
+                + "prescribed_sets, prescribed_reps, prescribed_rest, performed_reps, completed_at) VALUES ("
+                + done + ", 1, " + exercise + ", 'Supino', 'Peito', 2, 10, 30, '{10,8}', now()) RETURNING id", s);
+        // V13: as séries passam a existir (reconstruídas das repetições)
+        config(s).target("13").load().migrate();
+        assertThat(currentVersion(s)).isEqualTo("13");
+        assertThat(count("%s.execution_sets", s)).isEqualTo(2);
+
+        flyway(s).migrate();
+
+        assertThat(currentVersion(s)).isEqualTo(LATEST);
+        // séries antigas preservadas, sem duração inventada
+        assertThat(jdbc.queryForList("SELECT performed_reps FROM " + s + ".execution_sets WHERE execution_exercise_id = ? ORDER BY set_number",
+                Integer.class, item)).containsExactly(10, 8);
+        assertThat(jdbc.queryForList("SELECT duration_seconds FROM " + s + ".execution_sets WHERE execution_exercise_id = ? ORDER BY set_number",
+                Integer.class, item)).containsExactly((Integer) null, null);
+        // valor medido aceito; zero, negativo e acima de 6 h recusados pelo banco
+        jdbc.update("UPDATE " + s + ".execution_sets SET duration_seconds = 45 WHERE execution_exercise_id = ? AND set_number = 1", item);
+        for (int invalid : new int[]{0, -5, 21601}) {
+            assertThatThrownBy(() -> jdbc.update("UPDATE " + s + ".execution_sets SET duration_seconds = ? WHERE execution_exercise_id = ? AND set_number = 2",
+                    invalid, item)).hasStackTraceContaining("ck_execution_sets_duration");
+        }
+        assertThat(jdbc.queryForObject("SELECT duration_seconds FROM " + s + ".execution_sets WHERE execution_exercise_id = ? AND set_number = 1",
+                Integer.class, item)).isEqualTo(45);
     }
 
     // ================================================================ seed de desenvolvimento (profile dev)

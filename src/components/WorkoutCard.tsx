@@ -30,25 +30,35 @@ export function OriginBadge({ origin, authorName, linkActive }: { origin?: Worko
   </span>
 }
 
-/** Card de treino do aluno: nome, quantidade de exercícios e estado de conclusão (dados reais da API). */
+/**
+ * Card de treino do aluno: nome, origem, quantidade de exercícios e estado de conclusão (dados reais da API).
+ * v1.2.x: layout em três faixas (topo: ícone + nome + estado; meio: exercícios; rodapé: última vez + ação). O
+ * rodapé fica sempre no pé do card e os cards da mesma linha têm a mesma altura: nome longo quebra em até duas
+ * linhas e a origem em uma, sem empurrar a ação.
+ */
 export default function WorkoutCard({ workout, detail, to }: Props) {
   const done = workout.completionCount > 0
-  return <MorphLink className={`workout-card${done ? ' is-done' : ''}`} to={to} state={{ preview: workout }}>
-    <span className={`workout-badge${done ? ' done' : ''}`} aria-hidden="true">
-      <SwapIcon active={done ? 'done' : 'pending'} icons={{ done: <CheckCircle size={22} weight="fill" />, pending: <Barbell size={22} weight="duotone" /> }} />
-    </span>
-    <span className="workout-card-body">
-      <strong>{workout.name}</strong>
-      <OriginBadge origin={workout.origin} authorName={workout.authorName} linkActive={workout.linkActive} />
-      <span className="workout-card-meta">
-        {detail !== null && <span>{detail ? plural(detail.exercises.length, 'exercício') : 'Carregando…'}</span>}
-        {workout.inProgress
-          ? <span className="chip chip-current">Em andamento {workout.inProgress.doneCount}/{workout.inProgress.total}</span>
-          : <span className={`chip${done ? ' chip-done' : ' chip-pending'}`}>{done ? `Concluído ${workout.completionCount}x` : 'Pendente'}</span>}
+  const status = workout.inProgress
+    ? <span className="chip chip-current">Em andamento {workout.inProgress.doneCount}/{workout.inProgress.total}</span>
+    : <span className={`chip${done ? ' chip-done' : ' chip-pending'}`}>{done ? `Concluído ${workout.completionCount}x` : 'Pendente'}</span>
+  return <MorphLink className={`workout-card${done ? ' is-done' : ''}${workout.inProgress ? ' is-running' : ''}`} to={to} state={{ preview: workout }}>
+    <span className="workout-card-top">
+      <span className={`workout-badge${done ? ' done' : ''}`} aria-hidden="true">
+        <SwapIcon active={done ? 'done' : 'pending'} icons={{ done: <CheckCircle size={22} weight="fill" />, pending: <Barbell size={22} weight="duotone" /> }} />
       </span>
-      {detail && detail.exercises.length > 0 && <small className="workout-card-preview">{exercisePreview(detail)}</small>}
-      {done && workout.lastCompletedAt && <small className="workout-card-last">Último em {formatDate(workout.lastCompletedAt)}</small>}
+      <span className="workout-card-title">
+        <strong>{workout.name}</strong>
+        <OriginBadge origin={workout.origin} authorName={workout.authorName} linkActive={workout.linkActive} />
+      </span>
+      <span className="workout-card-status">{status}</span>
     </span>
-    <span className="workout-card-go">{workout.inProgress ? 'Continuar' : 'Ver'}<CaretRight size={16} weight="bold" aria-hidden="true" /></span>
+    {detail !== null && <span className="workout-card-body">
+      <span className="workout-card-meta">{detail ? plural(detail.exercises.length, 'exercício') : 'Carregando…'}</span>
+      {detail && detail.exercises.length > 0 && <small className="workout-card-preview">{exercisePreview(detail)}</small>}
+    </span>}
+    <span className="workout-card-foot">
+      <small className="workout-card-last">{done && workout.lastCompletedAt ? `Último em ${formatDate(workout.lastCompletedAt)}` : workout.inProgress ? 'Sessão aberta' : 'Ainda não feito'}</small>
+      <span className="workout-card-go">{workout.inProgress ? 'Continuar' : 'Ver'}<CaretRight size={16} weight="bold" aria-hidden="true" /></span>
+    </span>
   </MorphLink>
 }

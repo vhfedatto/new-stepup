@@ -1,6 +1,7 @@
 import { APIRequestContext, expect, Page, request as playwrightRequest, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { API_URL } from './support/env'
+import { startFromDetail } from './support/player'
 
 /**
  * v0.1.10 — regressões dos defeitos corrigidos na auditoria de estabilidade. Cada teste reproduz o cenário
@@ -113,8 +114,8 @@ test.describe('v0.1.10 — regressões de estabilidade', () => {
 
     await login(page, email)
     await page.goto(`/my-workouts/${workout.id}`)
-    await page.getByRole('button', { name: 'Iniciar treino' }).click()
-    await expect(page.getByText('0 de 2 exercícios feitos')).toBeVisible()
+    await startFromDetail(page)
+    await expect(page.locator('.player-heading strong')).toHaveText('Exercício 1 de 2')
 
     // "Outro aparelho": registra tudo e finaliza pela API.
     const otherDevice = await apiLogin(email)
@@ -124,10 +125,16 @@ test.describe('v0.1.10 — regressões de estabilidade', () => {
     await send(otherDevice, 'post', `${base}/finish`, undefined, { 'Idempotency-Key': randomUUID() })
     await otherDevice.api.dispose()
 
-    // Esta tela ainda mostra a execução antiga; o toque é recusado (409) e a tela volta ao estado real.
-    await page.locator('.exec-item').filter({ hasText: squat.name }).getByRole('button', { name: 'Concluir como prescrito' }).click()
-    await expect(page.getByRole('alert').filter({ hasText: 'Nenhum treino em andamento' }).first()).toBeVisible()
+    // O player ainda mostra a execução antiga; salvar a série é recusado (409) e a tela volta ao estado real,
+    // sem criar sessão fantasma nem gravar a série.
+    await page.getByRole('button', { name: 'Registrar sem cronômetro' }).click()
+    await page.getByRole('button', { name: 'Salvar série 1' }).click()
+    await expect(page.getByText('Este treino não está mais em andamento (foi finalizado ou descartado em outro aparelho).')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Nenhum treino em andamento' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Iniciar treino' })).toBeVisible()
-    await expect(page.getByText(/exercícios feitos/)).toHaveCount(0)
+    const check = await apiLogin(email)
+    // Nenhuma sessão em andamento foi recriada (204 = sem execução aberta).
+    expect((await check.api.get(`/me/workouts/${workout.id}/execution`, { headers: check.headers })).status()).toBe(204)
+    await check.api.dispose()
   })
 })

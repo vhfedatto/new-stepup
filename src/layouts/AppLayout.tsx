@@ -50,6 +50,9 @@ export default function AppLayout() {
 
   if (publicPage) return <Outlet />
 
+  // v1.2.x: o Workout Player ocupa a tela inteira (foco no exercício; sem barra lateral nem navegação inferior).
+  if (/^\/my-workouts\/[^/]+\/play\/?$/.test(location.pathname)) return <div className="focus-shell"><Outlet /></div>
+
   function handleLogout() {
     logout()
     navigate('/login', { replace: true })

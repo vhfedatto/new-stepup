@@ -73,12 +73,15 @@ public record ExecutionResponse(
         }
     }
 
-    /** loadType null = carga não informada; loadKg só para carga registrada (normalizada para os cálculos). */
+    /**
+     * loadType null = carga não informada; loadKg só para carga registrada (normalizada para os cálculos).
+     * V14: durationSeconds = tempo cronometrado pelo player (null = não cronometrada). Campo novo, no fim.
+     */
     public record SetView(int setNumber, Integer plannedReps, int reps, LoadType loadType, BigDecimal load, LoadUnit unit,
-                          Double loadKg, BigDecimal rpe, Integer rir) {
+                          Double loadKg, BigDecimal rpe, Integer rir, Integer durationSeconds) {
         public static SetView from(ExecutionSet s) {
             return new SetView(s.getSetNumber(), s.getPlannedReps(), s.getPerformedReps(), s.getLoadType(), s.getLoadValue(),
-                    s.getLoadUnit(), s.loadKg(), s.getRpe(), s.getRir());
+                    s.getLoadUnit(), s.loadKg(), s.getRpe(), s.getRir(), s.getDurationSeconds());
         }
     }
 }

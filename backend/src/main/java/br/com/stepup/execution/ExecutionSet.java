@@ -47,6 +47,10 @@ public class ExecutionSet {
 
     private Integer rir;
 
+    /** V14 — tempo cronometrado pelo player (s); null = não cronometrada. Não faz parte de {@link SetValues}. */
+    @Column(name = "duration_seconds")
+    private Integer durationSeconds;
+
     @Column(name = "recorded_at", nullable = false, updatable = false)
     private Instant recordedAt;
 
@@ -74,6 +78,14 @@ public class ExecutionSet {
         this.updatedAt = Instant.now();
     }
 
+    /**
+     * V14 — grava a duração medida. null mantém o valor anterior: reenviar a série sem duração (correção de reps ou
+     * carga, contrato anterior) não apaga um tempo já cronometrado.
+     */
+    void recordDuration(Integer seconds) {
+        if (seconds != null) this.durationSeconds = seconds;
+    }
+
     public SetValues values() {
         return new SetValues(performedReps, loadType, loadValue, loadUnit, rpe, rir);
     }
@@ -93,6 +105,7 @@ public class ExecutionSet {
     public LoadUnit getLoadUnit() { return loadUnit; }
     public BigDecimal getRpe() { return rpe; }
     public Integer getRir() { return rir; }
+    public Integer getDurationSeconds() { return durationSeconds; }
     public Instant getRecordedAt() { return recordedAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

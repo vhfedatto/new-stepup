@@ -110,15 +110,27 @@ public class ExecutionExercise {
 
     /** Salva (cria ou atualiza) a série n. Sem lacunas: n vai de 1 até o total + 1. */
     public void saveSet(int setNumber, SetValues values) {
+        saveSet(setNumber, values, null);
+    }
+
+    /**
+     * V14 — idem, com a duração cronometrada (s) opcional. Repetir a mesma série (duplo clique, retry, refresh)
+     * atualiza a mesma linha: nunca cria uma série duplicada.
+     */
+    public void saveSet(int setNumber, SetValues values, Integer durationSeconds) {
         if (setNumber < 1 || setNumber > sets.size() + 1) {
             throw new ConflictException("Registre as séries em ordem: a próxima é a " + (sets.size() + 1) + ".");
         }
         if (setNumber > 50) throw new ConflictException("No máximo 50 séries por exercício.");
+        ExecutionSet set;
         if (setNumber <= sets.size()) {
-            sets.get(setNumber - 1).apply(values);
+            set = sets.get(setNumber - 1);
+            set.apply(values);
         } else {
-            sets.add(new ExecutionSet(this, setNumber, plannedFor(setNumber), values));
+            set = new ExecutionSet(this, setNumber, plannedFor(setNumber), values);
+            sets.add(set);
         }
+        set.recordDuration(durationSeconds);
         syncSummary();
     }
 

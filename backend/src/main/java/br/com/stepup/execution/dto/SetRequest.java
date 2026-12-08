@@ -39,6 +39,18 @@ public record SetRequest(
 
         @Min(value = 0, message = "RIR vai de 0 a 10")
         @Max(value = 10, message = "RIR vai de 0 a 10")
-        Integer rir
+        Integer rir,
+
+        /*
+         * V14 (opcional) — tempo cronometrado da série pelo player, em segundos. Só é gravado ao salvar UMA série
+         * (PUT .../sets/{n}); ausente = não cronometrada (ou mantém o valor já medido).
+         */
+        @Min(value = 1, message = "A duração da série precisa ser de pelo menos 1 segundo")
+        @Max(value = 21600, message = "A duração da série vai até 6 horas")
+        Integer durationSeconds
 ) {
+    /** Contrato anterior à V14 (sem duração). */
+    public SetRequest(Integer reps, String loadType, BigDecimal load, String unit, BigDecimal rpe, Integer rir) {
+        this(reps, loadType, load, unit, rpe, rir, null);
+    }
 }

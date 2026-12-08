@@ -16,6 +16,7 @@ import Settings from './pages/Settings'
 import WorkoutDetailPage from './pages/WorkoutDetailPage'
 import MyWorkouts from './pages/MyWorkouts'
 import MyWorkoutDetail from './pages/MyWorkoutDetail'
+import WorkoutPlayer from './pages/WorkoutPlayer'
 import MyWorkoutBuilder from './pages/MyWorkoutBuilder'
 import MyHistory from './pages/MyHistory'
 import MyExecution from './pages/MyExecution'
@@ -68,6 +69,8 @@ export default function App() {
         <Route path="/my-workouts/new" element={<MyWorkoutBuilder />} />
         <Route path="/my-workouts/:id" element={<MyWorkoutDetail />} />
         <Route path="/my-workouts/:id/edit" element={<MyWorkoutBuilder />} />
+        {/* v1.2.x: Workout Player (execução guiada em tela própria, sem a navegação do app). */}
+        <Route path="/my-workouts/:id/play" element={<WorkoutPlayer />} />
         <Route path="/my-history" element={<MyHistory />} />
         <Route path="/my-history/:id" element={<MyExecution />} />
         <Route path="/my-evolution" element={<MyEvolution />} />

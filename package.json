@@ -13,7 +13,7 @@
     "e2e:db": "node scripts/e2e-db.mjs",
     "seed:exercises": "node scripts/seed-exercises.mjs",
     "demo:students": "node scripts/prepare-demo-students.mjs",
-    "test:scripts": "node --test \"scripts/test/*.test.mjs\"",
+    "test:scripts": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test \"scripts/test/*.test.mjs\"",
     "cleanup:test-data": "node scripts/cleanup-test-data.mjs",
     "docker:up": "node scripts/docker.mjs up",
     "docker:status": "node scripts/docker.mjs status",

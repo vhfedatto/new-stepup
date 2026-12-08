@@ -1,9 +1,10 @@
 import { APIRequestContext, expect, Page, request as playwrightRequest, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { API_URL } from './support/env'
+import { finishInPlayer, logExercise } from './support/player'
 
 /**
- * v0.1.9 — execução guiada (confirmação em um toque, ajuste, correção), descanso opcional, Início orientado
+ * v0.1.9/v1.2.x — execução guiada no Workout Player (confirmação em um toque, ajuste, correção), descanso, Início orientado
  * à ação, comparação entre sessões e acompanhamento do personal. Preparação pela API; dados com sufixo único.
  * O relógio do navegador é controlado (page.clock) para testar o descanso sem esperas reais.
  */
@@ -51,105 +52,174 @@ async function setup(suffix: string) {
   return { email, student, workout, squatName: squat.name as string, rowName: row.name as string }
 }
 
-const exerciseItem = (page: Page, name: string) => page.locator('.exec-item').filter({ hasText: name })
+/** v1.2.x: a execução acontece no Workout Player (/my-workouts/:id/play). */
+const timer = (page: Page) => page.getByRole('timer')
+const timerLabel = (page: Page) => page.locator('.player-dock .player-timer-label')
+const exerciseTitle = (page: Page) => page.locator('#player-exercise-name')
 
 test.describe('v0.1.9 — experiência do aluno e acompanhamento', () => {
-  test('descanso opcional: iniciar, pausar, retomar, reiniciar, pular e sair da tela sem concluir nada', async ({ page }) => {
+  test('player: cronômetro da série, descanso automático com pausar/retomar/reiniciar/pular e nada começa sozinho', async ({ page }) => {
     const data = await setup(unique())
-    // Treino já iniciado (pela API): a tela retoma a execução do servidor.
+    // Treino já iniciado (pela API): o Início oferece "Continuar treino" e abre o player.
     const studentApi = await apiLogin(data.email)
     await send(studentApi, 'post', `/me/workouts/${data.workout.id}/execution`)
-    await studentApi.api.dispose()
 
     await page.clock.install()
     await login(page, data.email)
-    await page.locator('.next-workout.is-running').click()
-    await expect(page.getByText('0 de 2 exercícios feitos')).toBeVisible()
+    const resume = page.locator('.next-workout.is-running')
+    await expect(resume).toContainText('Continuar treino')
+    await resume.click()
+    await expect(page).toHaveURL(new RegExp(`/my-workouts/${data.workout.id}/play$`))
+    await expect(exerciseTitle(page)).toHaveText(data.squatName)
     // A partir daqui o relógio da página só anda quando o teste mandar (runFor).
     await page.clock.pauseAt(Date.now() + 1_000)
 
-    // Usa o descanso prescrito (60s) e conta pelo relógio.
-    await page.getByRole('button', { name: 'Iniciar descanso' }).click()
-    const clock = page.getByRole('timer')
-    await expect(clock).toHaveText('1:00')
+    // Cronômetro progressivo da série: só começa no toque e pausa de verdade.
+    await expect(timer(page)).toHaveText('00:00')
+    await page.getByRole('button', { name: 'Iniciar série 1' }).click()
     await page.clock.runFor(5_000)
-    await expect(clock).toHaveText('0:55')
-    await page.getByRole('button', { name: 'Pausar descanso' }).click()
-    await page.clock.runFor(10_000)
-    await expect(clock).toHaveText('0:55')
-    await page.getByRole('button', { name: 'Retomar descanso' }).click()
-    await page.clock.runFor(15_000)
-    await expect(clock).toHaveText('0:40')
-    await page.getByRole('button', { name: 'Reiniciar descanso' }).click()
-    await expect(clock).toHaveText('1:00')
-    await page.getByRole('button', { name: 'Pular descanso' }).click()
-    await expect(clock).toHaveCount(0)
+    await expect(timer(page)).toHaveText('00:05')
+    await page.getByRole('button', { name: 'Pausar', exact: true }).click()
+    await page.clock.runFor(30_000)
+    await expect(timer(page)).toHaveText('00:05')
+    await page.getByRole('button', { name: 'Retomar', exact: true }).click()
+    await page.clock.runFor(3_000)
+    await page.getByRole('button', { name: 'Concluir série' }).click()
 
-    // Sair da tela com o descanso correndo: ao voltar ele continuou pelo relógio e terminou; nada foi concluído sozinho.
-    await page.getByRole('button', { name: 'Iniciar descanso' }).click()
-    await page.getByRole('link', { name: 'Meus treinos' }).first().click()
-    await expect(page).toHaveURL(/\/my-workouts$/)
-    await page.clock.runFor(61_000)
-    await page.locator('.next-workout.is-running').click()
-    await expect(page.getByText('Descanso encerrado', { exact: true })).toBeVisible()
-    await expect(page.getByText('0 de 2 exercícios feitos')).toBeVisible()
-    await page.getByRole('button', { name: 'Fechar descanso' }).click()
-    await expect(page.getByRole('button', { name: 'Iniciar descanso' })).toBeVisible()
-    // O descanso não bloqueia: dá para concluir o exercício com ele correndo.
-    await page.getByRole('button', { name: 'Iniciar descanso' }).click()
-    await exerciseItem(page, data.squatName).getByRole('button', { name: 'Concluir como prescrito' }).click()
-    await expect(page.getByText('1 de 2 exercícios feitos')).toBeVisible()
+    // Registro: valores prescritos preenchidos; o cronômetro não grava nada sozinho.
+    await expect(page.getByLabel('Repetições')).toHaveValue('10')
+    await page.getByRole('button', { name: 'Salvar série 1' }).click()
+
+    // Descanso prescrito (60s) começa sozinho, regressivo, pelo relógio.
+    await expect(timerLabel(page)).toHaveText('Descanso')
+    await expect(timer(page)).toHaveText('01:00')
+    await page.clock.runFor(5_000)
+    await expect(timer(page)).toHaveText('00:55')
+    await page.getByRole('button', { name: 'Pausar', exact: true }).click()
+    await page.clock.runFor(10_000)
+    await expect(timer(page)).toHaveText('00:55')
+    await page.getByRole('button', { name: 'Retomar', exact: true }).click()
+    await page.clock.runFor(15_000)
+    await expect(timer(page)).toHaveText('00:40')
+    await page.getByRole('button', { name: 'Reiniciar' }).click()
+    await expect(timer(page)).toHaveText('01:00')
+    await page.getByRole('button', { name: 'Pular descanso' }).click()
+    await expect(timerLabel(page)).toHaveText('Série 2 de 3')
+    await expect(timer(page)).toHaveText('00:00')
+
+    // A série gravada tem a duração medida (8s = 5 + 3, sem o tempo pausado).
+    const base = `/me/workouts/${data.workout.id}/execution`
+    let server = await (await studentApi.api.get(base, { headers: studentApi.headers })).json()
+    expect(server.exercises[0].sets).toHaveLength(1)
+    expect(server.exercises[0].sets[0]).toMatchObject({ setNumber: 1, reps: 10, durationSeconds: 8 })
+
+    // Série 2 sem cronômetro; sair do player com o descanso correndo e voltar depois que ele terminou.
+    await page.getByRole('button', { name: 'Registrar sem cronômetro' }).click()
+    await page.getByRole('button', { name: 'Salvar série 2' }).click()
+    await expect(timerLabel(page)).toHaveText('Descanso')
+    await page.getByRole('link', { name: 'Sair do player (o progresso fica salvo)' }).click()
+    await expect(page.locator('.running-card')).toContainText('0 de 2 exercícios resolvidos')
+    await page.clock.runFor(120_000)
+    await page.locator('.running-card').getByRole('link', { name: 'Continuar treino' }).click()
+    await expect(timerLabel(page)).toHaveText('Descanso encerrado')
+    await expect(timer(page)).toHaveText('00:00')
+    // Nada começou nem foi registrado sozinho: a série 3 espera o toque do aluno.
+    await expect(page.locator('.player-setline')).toHaveText('Série 3 de 3')
+    await expect(page.getByRole('button', { name: 'Iniciar série 3' })).toBeVisible()
+    server = await (await studentApi.api.get(base, { headers: studentApi.headers })).json()
+    expect(server.exercises[0].sets).toHaveLength(2)
+    expect(server.exercises[0].sets[1].durationSeconds ?? null).toBeNull()
+    expect(server.exercises[0].done).toBe(false)
+    await studentApi.api.dispose()
+
+    // Última série: o mesmo toque salva e conclui; o player segue para o próximo exercício (descanso livre).
+    await page.getByRole('button', { name: 'Iniciar série 3' }).click()
+    await page.clock.runFor(2_000)
+    await page.getByRole('button', { name: 'Concluir série' }).click()
+    await page.getByRole('button', { name: 'Salvar e concluir exercício' }).click()
+    await expect(page.locator('.player-toast')).toContainText(`${data.squatName} concluído · 3 séries`)
+    await expect(exerciseTitle(page)).toHaveText(data.rowName)
+    await expect(page.locator('.player-dose')).toContainText('Livre')
+
+    // Finaliza e confere o histórico: tempo real só nas séries cronometradas (a 2ª foi sem cronômetro).
+    await logExercise(page, 2)
+    await finishInPlayer(page)
+    await expect(page.locator('.player-finish-stats')).toContainText('Tempo cronometrado00:10')
+    await expect(page.locator('.player-finish-stats')).toContainText('2 de 5 séries')
+    await page.getByRole('link', { name: 'Ver detalhe da sessão' }).click()
+    const squatRows = page.locator('.execution-exercises > li').filter({ hasText: data.squatName }).locator('.sets-table tbody tr')
+    await expect(page.locator('.execution-exercises > li').filter({ hasText: data.squatName }).locator('thead')).toContainText('Tempo')
+    await expect(squatRows.nth(0)).toContainText('00:08')
+    await expect(squatRows.nth(1)).toContainText('—')
+    await expect(squatRows.nth(2)).toContainText('00:02')
+    await expect(page.locator('.execution-exercises > li').filter({ hasText: data.rowName }).locator('thead')).not.toContainText('Tempo')
   })
 
-  test('execução guiada: um toque, ajustar, corrigir, retomar pelo Início e finalizar', async ({ page }) => {
+  test('player: ajustar repetições, navegar sem concluir, corrigir, retomar pelo Início e finalizar', async ({ page }) => {
     const data = await setup(unique())
     await login(page, data.email)
 
-    // Início: ação principal leva direto ao treino; atalhos para evolução e ficha.
+    // Início: ação principal leva ao treino; atalhos para evolução e ficha.
     await expect(page.locator('.next-workout')).toContainText(data.workout.name)
     await expect(page.getByRole('link', { name: /Minha evolução/ })).toBeVisible()
     await expect(page.getByRole('link', { name: /Ficha física/ })).toBeVisible()
     await page.locator('.next-workout').click()
     await page.getByRole('button', { name: 'Iniciar treino' }).click()
+    await expect(page).toHaveURL(/\/play$/)
+    await expect(page.locator('.player-heading strong')).toHaveText('Exercício 1 de 2')
 
-    const squat = exerciseItem(page, data.squatName)
-    await expect(squat).toContainText('Agora')
-    await expect(squat).toContainText('Exercício 1 de 2')
+    // Navegar não conclui nada: "Próximo" mostra o 2º e "Anterior" volta, o 1º continua pendente.
+    await page.getByRole('button', { name: 'Próximo', exact: true }).click()
+    await expect(exerciseTitle(page)).toHaveText(data.rowName)
+    await page.getByRole('button', { name: 'Anterior' }).click()
+    await expect(exerciseTitle(page)).toHaveText(data.squatName)
+    await expect(page.locator('.player-setline')).toHaveText('Série 1 de 3')
 
-    // Um toque: feito como prescrito. O próximo vira o atual.
-    await squat.getByRole('button', { name: 'Concluir como prescrito' }).click()
-    await expect(page.getByText('1 de 2 exercícios feitos')).toBeVisible()
-    await expect(squat).toContainText('Feito: 10 · 10 · 10 reps')
-    const row = exerciseItem(page, data.rowName)
-    await expect(row).toContainText('Agora')
-    // Descanso livre: o aluno escolhe um tempo, se quiser.
-    await expect(page.getByRole('group', { name: 'Iniciar descanso de' })).toBeVisible()
+    // Confirmação em um toque por série (prescrito já preenchido).
+    for (const set of [1, 2, 3]) {
+      await page.getByRole('button', { name: 'Registrar sem cronômetro' }).click()
+      await page.getByRole('button', { name: set === 3 ? 'Salvar e concluir exercício' : `Salvar série ${set}` }).click()
+      if (set < 3) await page.getByRole('button', { name: 'Pular descanso' }).click()
+    }
+    await expect(exerciseTitle(page)).toHaveText(data.rowName)
 
     // Fiz diferente: + uma repetição na série 1.
-    await row.getByRole('button', { name: 'Fiz diferente · ajustar' }).click()
-    await row.getByRole('button', { name: 'Mais uma repetição na 1ª série' }).click()
-    await expect(row.getByLabel('Série 1')).toHaveValue('13')
-    await row.getByRole('button', { name: 'Registrar exercício' }).click()
-    await expect(page.getByText('2 de 2 exercícios feitos')).toBeVisible()
-    await expect(row).toContainText('Feito: 13 · 12 reps')
+    await page.getByRole('button', { name: 'Registrar sem cronômetro' }).click()
+    await page.getByRole('button', { name: 'Uma repetição a mais' }).click()
+    await expect(page.getByLabel('Repetições')).toHaveValue('13')
+    await page.getByRole('button', { name: 'Salvar série 1' }).click()
+    await page.getByRole('button', { name: 'Registrar sem cronômetro' }).click()
+    await page.getByRole('button', { name: 'Salvar e concluir exercício' }).click()
+    await expect(page.locator('.player-setline')).toHaveText('Concluído · 2 séries')
+    await expect(page.locator('.player-sets')).toContainText('13 reps')
 
     // Correção explícita de um exercício já registrado.
-    await row.locator('.exec-head').click()
-    await row.getByRole('button', { name: 'Corrigir' }).click()
-    await row.getByLabel('Série 2').fill('9')
-    await row.getByRole('button', { name: 'Salvar correção' }).click()
-    await expect(row).toContainText('Feito: 13 · 9 reps')
+    await page.getByRole('button', { name: 'Corrigir séries' }).click()
+    const sheet = page.getByRole('dialog', { name: `Séries de ${data.rowName}` })
+    await sheet.getByRole('button', { name: 'Corrigir' }).click()
+    await sheet.getByLabel('Série 2').fill('9')
+    await sheet.getByRole('button', { name: 'Salvar correção' }).click()
+    await expect(sheet).toHaveCount(0)
+    await expect(page.locator('.player-sets li').nth(1)).toContainText('9 reps')
 
-    // Início mostra o treino em andamento como ação principal (dado do servidor).
+    // Sair e voltar pelo Início: "Continuar treino" (dado do servidor) abre o player no mesmo ponto.
+    await page.getByRole('link', { name: 'Sair do player (o progresso fica salvo)' }).click()
     await page.getByRole('link', { name: 'Meus treinos' }).first().click()
     const resume = page.locator('.next-workout.is-running')
     await expect(resume).toContainText('Continuar treino')
     await expect(resume).toContainText('2 de 2 exercícios registrados')
     await resume.click()
-    await page.getByRole('button', { name: 'Finalizar treino' }).click()
-    await expect(page.getByRole('status')).toContainText('Treino concluído!')
-    await expect(page.locator('.finish-summary')).toContainText('2 de 2')
-    await expect(page.locator('.finish-summary')).toContainText('1 exercício diferente do prescrito')
+    await expect(exerciseTitle(page)).toHaveText(data.rowName)
+
+    // Finalizar: idempotente no servidor; a tela final mostra só números reais.
+    await page.locator('.player-dock').getByRole('button', { name: 'Finalizar treino' }).click()
+    await expect(page.getByRole('heading', { name: 'Treino concluído' })).toBeVisible()
+    const stats = page.locator('.player-finish-stats')
+    await expect(stats).toContainText('Exercícios feitos2 de 2')
+    await expect(stats).toContainText('Séries registradas5')
+    await expect(stats).not.toContainText(/caloria|kcal/i)
+    await page.getByRole('link', { name: 'Ver detalhe da sessão' }).click()
+    await expect(page).toHaveURL(/\/my-history\/\d+$/)
   })
 
   test('evolução: comparação neutra entre a sessão anterior e a mais recente, com histórico', async ({ page }) => {

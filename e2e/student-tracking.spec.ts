@@ -1,4 +1,5 @@
 import { APIRequestContext, expect, Page, request as playwrightRequest, test } from '@playwright/test'
+import { finishInPlayer, logExercise, playerTitle, startFromDetail } from './support/player'
 import { API_URL } from './support/env'
 
 /**
@@ -144,25 +145,27 @@ test.describe('v0.1.8 — ficha, vínculo e evolução', () => {
     await login(student, email)
     await student.locator('a.workout-card').filter({ hasText: workoutName }).click()
     await expect(student.getByRole('heading', { name: workoutName })).toBeVisible()
-    await student.getByRole('button', { name: 'Iniciar treino' }).click()
+    await startFromDetail(student)
 
-    // Primeiro exercício aberto; "ajustar" mostra as séries preenchidas com o prescrito; a série 2 rendeu 8 reps.
-    await student.getByRole('button', { name: 'Fiz diferente · ajustar' }).click()
-    await expect(student.getByLabel('Série 1')).toHaveValue('10')
-    await student.getByLabel('Série 2').fill('8')
-    await student.getByRole('button', { name: 'Registrar exercício' }).click()
-    await expect(student.getByText('1 de 2 exercícios feitos')).toBeVisible()
-    // Finalizar fica indisponível enquanto houver pendência.
-    await expect(student.getByRole('button', { name: 'Finalizar treino' })).toBeDisabled()
+    // Player: a série vem preenchida com o prescrito; a série 2 rendeu 8 reps.
+    await student.getByRole('button', { name: 'Registrar sem cronômetro' }).click()
+    await expect(student.getByLabel('Repetições')).toHaveValue('10')
+    await student.getByRole('button', { name: 'Voltar' }).click()
+    await logExercise(student, 3, [undefined, 8])
+    await expect(playerTitle(student)).toHaveText(`Remada E2E ${suffix}`)
+    // Finalizar só aparece quando não houver pendência.
+    await expect(student.getByRole('button', { name: 'Finalizar treino' })).toHaveCount(0)
+    await expect(student.locator('.player-finish-hint').first()).toContainText('Falta 1 exercício para finalizar')
 
     // O progresso está no servidor: recarregar retoma do mesmo ponto.
     await student.reload()
-    await expect(student.getByText('1 de 2 exercícios feitos')).toBeVisible()
-    await expect(student.locator('.exec-item.done')).toContainText('10 · 8 · 10 reps')
-    await student.getByRole('button', { name: 'Concluir como prescrito' }).click()
-    await expect(student.getByText('2 de 2 exercícios feitos')).toBeVisible()
-    await student.getByRole('button', { name: 'Finalizar treino' }).click()
-    await expect(student.getByRole('status')).toContainText('Treino concluído!')
+    await expect(playerTitle(student)).toHaveText(`Remada E2E ${suffix}`)
+    await student.getByRole('button', { name: 'Anterior' }).click()
+    await expect(student.locator('.player-sets li').nth(0)).toContainText('10 reps')
+    await expect(student.locator('.player-sets li').nth(1)).toContainText('8 reps')
+    await student.getByRole('button', { name: 'Próximo exercício' }).click()
+    await logExercise(student, 2)
+    await finishInPlayer(student)
 
     // Dashboard do aluno: dados reais do treino recém-registrado.
     await student.getByRole('link', { name: 'Evolução' }).first().click()
